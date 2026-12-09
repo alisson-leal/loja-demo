@@ -233,6 +233,7 @@ return [
                 'ver' => 'Consultar a situação fiscal e as pendências',
                 'produtos' => 'Classificar produtos (NCM, CEST, origem e perfil fiscal)',
                 'configurar' => 'Configurar dados fiscais das lojas, certificado digital e perfis fiscais',
+                'emitir' => 'Emitir de novo NFC-e que não foi autorizada',
             ],
         ],
         'lojas' => [
@@ -263,6 +264,17 @@ return [
     */
     'credit_block_overdue_days' => (int) env('CREDIARIO_BLOQUEIO_DIAS', 10),
 
+    /*
+    | NFC-e. "driver" é o serviço que transmite a nota à Secretaria da Fazenda:
+    | por enquanto só existe o "simulador", que valida a nota e devolve uma
+    | autorização fictícia (sem valor fiscal) e só funciona em homologação.
+    | O prazo de cancelamento segue a regra do estado (30 minutos na maioria).
+    */
+    'fiscal' => [
+        'nfce_driver' => env('NFCE_EMISSOR', 'simulador'),
+        'nfce_cancel_minutes' => (int) env('NFCE_PRAZO_CANCELAMENTO_MINUTOS', 30),
+    ],
+
     /* Prazo padrão, em dias, para devolver as peças da condicional. */
     'consignment_days' => (int) env('CONDICIONAL_PRAZO_DIAS', 3),
 
@@ -286,7 +298,7 @@ return [
             'relatorios.vendas', 'relatorios.produtos', 'relatorios.resultado',
             'comissoes.ver_propria', 'comissoes.ver', 'comissoes.fechar',
             'crediario.vender', 'crediario.receber', 'crediario.gerir', 'condicional.criar', 'condicional.acertar',
-            'lojas.ver_todas', 'estoque.transferir', 'fiscal.ver',
+            'lojas.ver_todas', 'estoque.transferir', 'fiscal.ver', 'fiscal.emitir',
         ],
         // Para o contador da loja: classifica os produtos sem mexer em preços e estoque.
         'Contador' => [
@@ -294,7 +306,7 @@ return [
         ],
         'Vendedor' => [
             'produtos.ver', 'estoque.ver', 'pdv.vender', 'pdv.desconto', 'caixa.operar', 'clientes.criar', 'marketing.whatsapp', 'comissoes.ver_propria',
-            'crediario.vender', 'crediario.receber', 'condicional.criar', 'condicional.acertar', 'vendas.garantia',
+            'crediario.vender', 'crediario.receber', 'condicional.criar', 'condicional.acertar', 'vendas.garantia', 'fiscal.emitir',
         ],
         'Estoquista' => [
             'produtos.ver', 'produtos.ver_custo', 'cadastros.ver', 'fornecedores.ver',

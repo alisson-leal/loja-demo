@@ -32,6 +32,7 @@ class StoreFiscalSetting extends Model
     {
         return [
             'tax_regime' => 'integer',
+            'nfce_enabled' => 'boolean',
             'nfce_series' => 'integer',
             'nfce_next_number' => 'integer',
             'csc_token' => 'encrypted',
@@ -45,6 +46,11 @@ class StoreFiscalSetting extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
+    }
+
+    public function isProduction(): bool
+    {
+        return $this->environment === self::PRODUCTION;
     }
 
     public function hasCertificate(): bool

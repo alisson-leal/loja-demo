@@ -6,6 +6,7 @@ use App\Livewire\Concerns\HandlesBusinessRules;
 use App\Models\Store;
 use App\Models\StoreFiscalSetting;
 use App\Services\FiscalSettingsService;
+use App\Services\NfceService;
 use App\Support\Fiscal\Cnpj;
 use App\Support\Fiscal\FiscalCodes;
 use Illuminate\Support\Facades\Auth;
@@ -185,6 +186,16 @@ class StoreSettings extends Component
         }
     }
 
+    /** Liga ou desliga a emissão de NFC-e nas vendas desta loja. */
+    public function toggleNfce(NfceService $nfce): void
+    {
+        Gate::authorize('fiscal.configurar');
+        $enable = ! $this->store()->fiscalSettings?->nfce_enabled;
+
+        $this->attempt(fn () => $nfce->setEnabled($this->store(), $enable, Auth::user()),
+            $enable ? 'NFC-e ligada: as próximas vendas desta loja já saem com nota.' : 'NFC-e desligada nesta loja.');
+    }
+
     public function removeCertificate(FiscalSettingsService $service): void
     {
         Gate::authorize('fiscal.configurar');
@@ -205,6 +216,7 @@ class StoreSettings extends Component
             'settings' => $store->fiscalSettings()->first() ?? new StoreFiscalSetting,
             'regimes' => FiscalCodes::REGIMES,
             'states' => array_keys(FiscalCodes::STATES),
+            'driverLabel' => app(NfceService::class)->gateway()->label(),
         ])->title('Dados fiscais: '.$store->name);
     }
 }

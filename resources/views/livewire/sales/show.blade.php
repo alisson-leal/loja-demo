@@ -99,6 +99,66 @@
         </div>
 
         <div class="col-12 col-xl-4">
+            @if ($document || $canEmitNfce)
+                <div class="card mb-3" id="nfce-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h2 class="h6 mb-0">NFC-e</h2>
+                            @if ($document)
+                                <span class="badge text-bg-{{ $document->statusColor() }}" id="nfce-status">{{ $document->statusLabel() }}</span>
+                            @endif
+                        </div>
+
+                        @if ($document?->isHomologation() && ! in_array($document->status, [\App\Models\FiscalDocument::DISCARDED, \App\Models\FiscalDocument::VOIDED], true))
+                            <p class="small text-warning mb-2">Ambiente de testes: sem valor fiscal.</p>
+                        @endif
+
+                        @if ($document && $document->number)
+                            <p class="small mb-2">Nº {{ $document->formattedNumber() }} · série {{ $document->series }}
+                                @if ($document->authorized_at) · {{ $document->authorized_at->format('d/m/Y H:i') }} @endif
+                            </p>
+                        @endif
+
+                        @if ($document?->recipient_document)
+                            <p class="small mb-2">{{ strlen($document->recipient_document) === 11 ? 'CPF' : 'CNPJ' }} na nota: {{ \App\Support\Fiscal\Masks::document($document->recipient_document) }}</p>
+                        @endif
+
+                        @if ($document?->error_message && $document->isOpen())
+                            <div class="alert alert-danger small py-2 mb-2" id="nfce-error">{{ $document->error_code ? $document->error_code.' - ' : '' }}{{ $document->error_message }}</div>
+                        @endif
+
+                        @if ($document && in_array($document->status, [\App\Models\FiscalDocument::AUTHORIZED, \App\Models\FiscalDocument::CANCELLED], true))
+                            <a href="{{ route('fiscal.danfe', $document->id) }}" target="_blank" rel="noopener" class="btn btn-outline-primary w-100 mb-2"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir NFC-e</a>
+                        @endif
+
+                        @if ($document?->isAuthorized() && $sale->isCompleted())
+                            <p class="small text-body-secondary mb-0">
+                                @if ($document->cancelMinutesLeft() > 0)
+                                    Cancelar a venda cancela também a nota (prazo: mais {{ $document->cancelMinutesLeft() }} min).
+                                @else
+                                    O prazo para cancelar a nota acabou. Em caso de desistência, registre uma devolução.
+                                @endif
+                            </p>
+                        @endif
+
+                        @if ($document?->status === \App\Models\FiscalDocument::CANCELLED)
+                            <p class="small mb-0">Cancelada em {{ $document->cancelled_at->format('d/m/Y H:i') }}.</p>
+                        @endif
+
+                        @if ($canEmitNfce)
+                            <form wire:submit="emitNfce" class="mt-2" novalidate>
+                                @unless ($document?->recipient_document)
+                                    <x-text-field name="recipientDocument" label="CPF na nota (opcional)" maxlength="18" autocomplete="off" />
+                                @endunless
+                                <button type="submit" class="btn btn-primary w-100 mt-2" wire:loading.attr="disabled" wire:target="emitNfce">
+                                    <i class="bi bi-send" aria-hidden="true"></i> {{ $document ? 'Emitir de novo' : 'Emitir NFC-e' }}
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             <div class="card mb-3">
                 <div class="card-body">
                     <h2 class="h6 mb-3">Comprovante</h2>
@@ -129,7 +189,7 @@
                         @if ($canCancel)
                             @if ($confirmingCancel)
                                 <form wire:submit="cancel" novalidate>
-                                    <div class="mb-2"><x-text-field name="cancelReason" label="Motivo do cancelamento" required maxlength="255" /></div>
+                                    <div class="mb-2"><x-text-field name="cancelReason" label="Motivo do cancelamento" required maxlength="255" :hint="$document?->isAuthorized() ? 'A NFC-e também será cancelada: descreva o motivo com pelo menos 15 caracteres.' : null" /></div>
                                     @if ($needsSupervisor) <x-supervisor-fields /> @endif
                                     <div class="d-flex gap-2 mt-2">
                                         <button type="submit" class="btn btn-danger" wire:loading.attr="disabled">Confirmar</button>

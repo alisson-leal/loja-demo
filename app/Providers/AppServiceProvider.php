@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Listeners\RecordAuthActivity;
 use App\Models\User;
+use App\Services\Fiscal\NfceGateway;
+use App\Services\Fiscal\SimulatedGateway;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,9 +15,19 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Serviço que transmite a NFC-e; novos serviços entram neste match.
+        $this->app->bind(NfceGateway::class, fn () => match (config('loja.fiscal.nfce_driver')) {
+            SimulatedGateway::NAME => new SimulatedGateway,
+            default => throw new InvalidArgumentException('Emissor de NFC-e desconhecido em NFCE_EMISSOR: '.config('loja.fiscal.nfce_driver')),
+        });
+    }
+
     public function boot(): void
     {
         Paginator::useBootstrapFive();

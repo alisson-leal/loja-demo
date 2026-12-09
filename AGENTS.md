@@ -30,7 +30,13 @@ Como a VPS é compartilhada, evitar processos pesados; a restauração diária r
   (o `SaleCalculator` recebe `unit`); em SQL, divida por `Quantity::scaleSql()` e conte peças com `Quantity::piecesSql()`.
   Exibir sempre com `formatQuantity()`/`Quantity::format`. A unidade é copiada para `sale_items.unit` e só muda sem movimentação.
   Fracionados não têm número de série nem entram na condicional.
-- **Fiscal (NFC-e, em preparação)**: dados de cada loja em `store_fiscal_settings`, só via `FiscalSettingsService`. CSC, certificado A1
+- **NFC-e**: emitida pelo `NfceService` **depois** da transação da venda (a venda nunca depende da nota) e por meio da interface
+  `Services\Fiscal\NfceGateway`, escolhida em `loja.fiscal.nfce_driver` (`NFCE_EMISSOR`; hoje só `simulador`, sem valor fiscal e só em
+  homologação). `NfceBuilder` monta os dados num formato neutro e recusa antes de enviar o que a Secretaria da Fazenda rejeitaria.
+  Uma nota por venda (`fiscal_documents`); o número só é reservado no envio, com trava na numeração da loja; nota "em processamento"
+  é consultada antes de reenviar. Cancelar a venda cancela a nota (prazo em `nfce_cancel_minutes`, motivo com 15+ caracteres) ou a
+  descarta; número reservado e não usado é inutilizado. CPF na nota fica só no documento fiscal e aparece mascarado fora do DANFE.
+- **Fiscal (cadastro)**: dados de cada loja em `store_fiscal_settings`, só via `FiscalSettingsService`. CSC, certificado A1
   e senha usam o cast `encrypted` (dependem da `APP_KEY`: trocar a chave exige reenviar o certificado e o CSC), ficam em `$hidden`,
   nunca vão para a auditoria nem voltam para a tela, e são bloqueados no modo demonstração. CNPJ pode ser alfanumérico (`Support\Fiscal\Cnpj`).
   Tabelas e formatos em `Support\Fiscal\FiscalCodes`. Produto tem `ncm`, `cest`, `origin` e `tax_profile_id` (nulo = perfil padrão),

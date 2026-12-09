@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\MovementType;
 use App\Exceptions\BusinessRuleException;
+use App\Models\FiscalDocument;
 use App\Models\PaymentMethod;
 use App\Models\ProductVariant;
 use App\Models\Receivable;
@@ -30,6 +31,7 @@ class SaleService
         private readonly CrediarioService $crediario,
         private readonly ConsignmentService $consignments,
         private readonly SerialService $serials,
+        private readonly NfceService $nfce,
     ) {}
 
     /**
@@ -305,23 +307,26 @@ class SaleService
         return $credit->id;
     }
 
-    /** Cancela a venda inteira: devolve estoque, dinheiro e saldo de vale-troca. */
+    /**
+     * Cancela a venda inteira: devolve estoque, dinheiro e saldo de vale-troca.
+     * Se a venda tem NFC-e autorizada, a nota é cancelada antes (fora da
+     * transação, porque depende da Secretaria da Fazenda); se a nota não puder
+     * ser cancelada, a venda também não é.
+     */
     public function cancel(User $actor, Sale $sale, string $reason, ?User $authorizedBy = null): void
     {
+        $document = FiscalDocument::where('sale_id', $sale->id)->first();
+
+        if ($document?->isAuthorized()) {
+            $this->assertCancellable($sale->fresh());
+            $this->nfce->cancel($document, $reason, $actor);
+        }
+
         DB::transaction(function () use ($actor, $sale, $reason, $authorizedBy) {
             $locked = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
 
-            if (! $locked->isCompleted()) {
-                throw new BusinessRuleException('Esta venda já foi cancelada.');
-            }
-
-            if ($locked->returns()->exists()) {
-                throw new BusinessRuleException('Esta venda tem devoluções registradas e não pode ser cancelada.');
-            }
-
-            if (Receivable::crediario()->where('sale_id', $locked->id)->where('status', Receivable::RECEIVED)->exists()) {
-                throw new BusinessRuleException('Esta venda tem parcelas do crediário já pagas e não pode ser cancelada. Registre uma devolução.');
-            }
+            $this->assertCancellable($locked);
+            $this->nfce->discardForSale($locked);
 
             $label = "Cancelamento da venda #{$locked->number()}";
             $cashCents = 0;
@@ -359,5 +364,20 @@ class SaleService
                 'autorizado_por' => $authorizedBy?->name,
             ]);
         });
+    }
+
+    private function assertCancellable(Sale $sale): void
+    {
+        if (! $sale->isCompleted()) {
+            throw new BusinessRuleException('Esta venda já foi cancelada.');
+        }
+
+        if ($sale->returns()->exists()) {
+            throw new BusinessRuleException('Esta venda tem devoluções registradas e não pode ser cancelada.');
+        }
+
+        if (Receivable::crediario()->where('sale_id', $sale->id)->where('status', Receivable::RECEIVED)->exists()) {
+            throw new BusinessRuleException('Esta venda tem parcelas do crediário já pagas e não pode ser cancelada. Registre uma devolução.');
+        }
     }
 }

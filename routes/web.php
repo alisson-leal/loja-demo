@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CustomerExportController;
+use App\Http\Controllers\FiscalDocumentController;
 use App\Http\Controllers\FiscalSheetController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\LabelPrintController;
@@ -31,6 +32,7 @@ use App\Livewire\Finance\ExpenseCategories;
 use App\Livewire\Finance\PayableForm;
 use App\Livewire\Finance\Payables;
 use App\Livewire\Finance\Receivables;
+use App\Livewire\Fiscal\Documents as FiscalDocuments;
 use App\Livewire\Fiscal\Overview as FiscalOverview;
 use App\Livewire\Fiscal\ProductClassification;
 use App\Livewire\Fiscal\StoreSettings as FiscalStoreSettings;
@@ -113,6 +115,8 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/fiscal/perfis', TaxProfiles::class)->middleware('can:fiscal.ver')->name('fiscal.profiles');
     Route::livewire('/fiscal/produtos', ProductClassification::class)->middleware('can:fiscal.produtos')->name('fiscal.products');
     Route::get('/fiscal/produtos/planilha', [FiscalSheetController::class, 'download'])->middleware('can:fiscal.produtos')->name('fiscal.products.sheet');
+    Route::livewire('/fiscal/notas', FiscalDocuments::class)->middleware('can:fiscal.ver')->name('fiscal.documents');
+    Route::get('/fiscal/notas/{document}/danfe', [FiscalDocumentController::class, 'danfe'])->whereNumber('document')->name('fiscal.danfe');
     Route::livewire('/estoque/transferencias', Transfers::class)->name('stock.transfers');
     Route::livewire('/estoque/transferencias/nova', TransferForm::class)->middleware('can:estoque.transferir')->name('stock.transfers.create');
 

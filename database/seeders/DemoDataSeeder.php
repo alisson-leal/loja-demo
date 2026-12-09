@@ -39,6 +39,7 @@ use App\Services\CrediarioService;
 use App\Services\CustomerService;
 use App\Services\FiscalSettingsService;
 use App\Services\MarketingEmailSender;
+use App\Services\NfceService;
 use App\Services\PayableService;
 use App\Services\ProductService;
 use App\Services\ReceivableService;
@@ -1383,6 +1384,31 @@ class DemoDataSeeder extends Seeder
         }
 
         $this->pendingTransfer($yesterday);
+        $this->nfceNotes($today);
+    }
+
+    /**
+     * NFC-e simuladas (homologação, sem valor fiscal) nas vendas dos últimos dias da
+     * Loja Centro. Vendas com produto sem NCM ficam com a nota pendente, como
+     * aconteceria na loja, para mostrar o "Emitir de novo".
+     */
+    private function nfceNotes(CarbonImmutable $today): void
+    {
+        $main = Store::findOrFail($this->mainId);
+        $nfce = app(NfceService::class);
+        $nfce->setEnabled($main, true, $this->users['admin']);
+
+        $sales = Sale::where('store_id', $main->id)
+            ->where('status', Sale::COMPLETED)
+            ->where('created_at', '>=', $today->subDays(3))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($sales as $sale) {
+            $this->at(CarbonImmutable::instance($sale->created_at)->addSeconds(4));
+            // Sem CPF na nota: um CPF válido inventado poderia ser de uma pessoa real.
+            $nfce->emitForSale($sale, $sale->user);
+        }
     }
 
     /** Deixa uma transferência a caminho da filial, para a demonstração do recebimento. */

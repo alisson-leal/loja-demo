@@ -11,6 +11,7 @@ use App\Models\StoreCredit;
 use App\Services\CashService;
 use App\Services\CrediarioService;
 use App\Services\CustomerService;
+use App\Services\NfceService;
 use App\Services\SaleService;
 use App\Services\SerialService;
 use App\Support\Money;
@@ -54,6 +55,9 @@ class Pos extends Component
     public array $payments = [];
 
     public string $notes = '';
+
+    /** CPF ou CNPJ na NFC-e, só quando o consumidor pede. */
+    public string $recipientDocument = '';
 
     public string $customerTerm = '';
 
@@ -183,7 +187,7 @@ class Pos extends Component
 
     public function clearSale(): void
     {
-        $this->reset('cart', 'customerId', 'orderDiscount', 'orderDiscountType', 'payments', 'notes', 'creditCode', 'consignmentId');
+        $this->reset('cart', 'customerId', 'orderDiscount', 'orderDiscountType', 'payments', 'notes', 'recipientDocument', 'creditCode', 'consignmentId');
         $this->dispatch('focus-picker');
     }
 
@@ -304,9 +308,15 @@ class Pos extends Component
         ];
     }
 
-    public function finalize(SaleService $sales)
+    public function finalize(SaleService $sales, NfceService $nfce)
     {
         Gate::authorize('pdv.vender');
+
+        if (! NfceService::validRecipient($this->recipientDocument)) {
+            $this->addError('recipientDocument', 'CPF ou CNPJ inválido.');
+
+            return null;
+        }
 
         $computation = $this->computation();
 
@@ -352,10 +362,24 @@ class Pos extends Component
             return null;
         }
 
-        $this->reset('cart', 'customerId', 'orderDiscount', 'orderDiscountType', 'payments', 'notes', 'consignmentId');
+        $recipient = $this->recipientDocument;
+        $this->reset('cart', 'customerId', 'orderDiscount', 'orderDiscountType', 'payments', 'notes', 'recipientDocument', 'consignmentId');
         $this->checkoutToken = (string) Str::uuid();
 
         session()->flash('success', 'Venda finalizada.');
+
+        // A nota sai depois de a venda estar gravada: se não for autorizada, a venda continua valendo.
+        if ($nfce->enabledFor($sale->store_id)) {
+            try {
+                $document = $nfce->emitForSale($sale, Auth::user(), $recipient);
+
+                session()->flash($document->isAuthorized() ? 'success' : 'error', $document->isAuthorized()
+                    ? "Venda finalizada e NFC-e {$document->formattedNumber()} autorizada."
+                    : 'Venda finalizada, mas a NFC-e não foi autorizada: '.$document->error_message);
+            } catch (BusinessRuleException $exception) {
+                session()->flash('error', 'Venda finalizada, mas a NFC-e não foi emitida: '.$exception->getMessage());
+            }
+        }
 
         return $this->redirectRoute('sales.show', ['sale' => $sale->id]);
     }
@@ -365,15 +389,17 @@ class Pos extends Component
         $user = Auth::user();
         $computation = $this->computation();
         $term = trim($this->customerTerm);
+        $session = $cash->currentFor($user);
 
         return view('livewire.sales.pos', [
             'computation' => $computation,
-            'session' => $cash->currentFor($user),
+            'session' => $session,
             'methods' => PaymentMethod::selectable()->get(),
             'customer' => $this->customerId ? Customer::find($this->customerId) : null,
             'customerResults' => mb_strlen($term) >= 2 ? Customer::search($term)->orderBy('name')->limit(6)->get() : collect(),
             'canDiscount' => $user->can('pdv.desconto'),
             'canCreateCustomer' => $user->can('clientes.criar'),
+            'emitsNfce' => $session !== null && app(NfceService::class)->enabledFor($session->store_id),
             'consignment' => $this->consignmentId ? Consignment::find($this->consignmentId) : null,
             'crediarioPosition' => $this->customerId && $user->can('crediario.vender')
                 ? app(CrediarioService::class)->position(Customer::find($this->customerId))

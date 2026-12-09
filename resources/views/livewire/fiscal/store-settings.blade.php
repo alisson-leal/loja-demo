@@ -7,6 +7,21 @@
         <div class="alert alert-info small">Demonstração: os acessos são compartilhados, por isso o envio de certificado digital e de CSC está bloqueado. Não informe dados reais da sua empresa aqui.</div>
     @endif
 
+    <div class="card mb-3" id="nfce-switch">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div style="min-width: 0">
+                <h2 class="h6 mb-1">Emissão de NFC-e nas vendas
+                    @if ($settings->nfce_enabled) <span class="badge text-bg-success">Ligada</span> @else <span class="badge text-bg-secondary">Desligada</span> @endif
+                </h2>
+                <p class="small text-body-secondary mb-0">Emissor: {{ $driverLabel }} · {{ $settings->environmentLabel() }}. Ligada, cada venda finalizada no caixa desta loja sai com NFC-e; se a nota não for autorizada, a venda continua valendo e a nota pode ser emitida de novo.</p>
+            </div>
+            <button type="button" @class(['btn', 'btn-outline-danger' => $settings->nfce_enabled, 'btn-primary' => ! $settings->nfce_enabled]) wire:click="toggleNfce" wire:loading.attr="disabled"
+                @if ($settings->nfce_enabled) wire:confirm="Desligar a NFC-e nas vendas desta loja?" @endif>
+                {{ $settings->nfce_enabled ? 'Desligar' : 'Ligar NFC-e' }}
+            </button>
+        </div>
+    </div>
+
     <form wire:submit="saveCompany" class="card mb-3" novalidate>
         <div class="card-body">
             <h2 class="h6 mb-3">Empresa</h2>

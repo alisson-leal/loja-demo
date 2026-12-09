@@ -577,11 +577,34 @@ return [
                 ['text' => 'Clique em **Configurar** na loja. Preencha razão social, CNPJ, inscrição estadual, regime tributário e o endereço fiscal, com o código do município no IBGE. Clique em **Salvar dados fiscais**.', 'can' => ['fiscal.configurar']],
                 ['text' => 'Informe o **CSC**, gerado no site da Secretaria da Fazenda do estado, e clique em **Salvar CSC**.', 'can' => ['fiscal.configurar']],
                 ['text' => 'Em **Certificado digital A1**, escolha o arquivo .pfx da empresa, digite a senha e clique em **Enviar certificado**. O sistema confere a senha, a validade e se o certificado é do mesmo CNPJ.', 'can' => ['fiscal.configurar']],
+                ['text' => 'Com tudo pronto, clique em **Ligar NFC-e**, no alto da tela da loja. A partir daí, cada venda finalizada no caixa daquela loja sai com nota.', 'can' => ['fiscal.configurar']],
             ],
             'tips' => [
                 'O CNPJ alfanumérico (com letras) é aceito.',
                 'O CSC, o certificado e a senha ficam guardados criptografados e não aparecem de novo na tela. Para trocar, envie o novo.',
                 'Trinta dias antes de o certificado vencer, a situação fiscal passa a mostrar um aviso.',
+            ],
+        ],
+
+        'notas-fiscais' => [
+            'title' => 'NFC-e: emitir, imprimir e cancelar',
+            'section' => 'Fiscal',
+            'icon' => 'receipt-cutoff',
+            'can' => ['fiscal.ver', 'pdv.vender'],
+            'routes' => ['fiscal.documents'],
+            'intro' => 'Com a NFC-e ligada na loja, cada venda finalizada no caixa sai com a nota fiscal ao consumidor.',
+            'steps' => [
+                ['text' => 'Na frente de caixa, se o cliente pedir **CPF na nota**, digite o CPF (ou CNPJ) no campo abaixo da observação antes de finalizar.', 'can' => ['pdv.vender']],
+                'Depois da venda, a tela da venda mostra o cartão **NFC-e** com a situação. Clique em **Imprimir NFC-e** para imprimir na bobina de 80 mm ou em impressora comum.',
+                ['text' => 'Se a nota não foi autorizada, a venda continua valendo. Corrija o que a mensagem indica (por exemplo, o NCM do produto) e clique em **Emitir de novo**.', 'can' => ['fiscal.emitir']],
+                'Para cancelar a nota, cancele a venda dentro do prazo (30 minutos na maioria dos estados) e escreva o motivo com pelo menos 15 caracteres. Depois do prazo, registre uma devolução e fale com o contador.',
+                ['text' => 'Em **Notas fiscais** ficam todas as notas. Filtre por **Sem autorização** para ver o que precisa ser emitido de novo.', 'can' => ['fiscal.ver']],
+                ['text' => 'Se uma venda foi cancelada depois de a nota ter recebido número, a nota aparece em **Números a inutilizar**. Clique em **Inutilizar** e escreva a justificativa.', 'can' => ['fiscal.configurar']],
+            ],
+            'tips' => [
+                'Enquanto o emissor for o **Simulador**, as notas não têm valor fiscal: servem para treinar a equipe e testar o cadastro.',
+                'Na tela da venda o CPF aparece mascarado; na nota impressa ele sai completo, como a lei exige.',
+                'O número da nota só é usado quando ela vai para a Secretaria da Fazenda: uma venda com produto sem NCM não gasta número.',
             ],
         ],
 

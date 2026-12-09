@@ -6,6 +6,7 @@ use App\Exceptions\BusinessRuleException;
 use App\Livewire\Concerns\RequiresSupervisor;
 use App\Mail\SaleReceipt;
 use App\Models\Sale;
+use App\Services\NfceService;
 use App\Services\SaleReceiptService;
 use App\Services\SaleService;
 use Illuminate\Support\Facades\Auth;
@@ -33,6 +34,8 @@ class Show extends Component
 
     public string $cancelReason = '';
 
+    public string $recipientDocument = '';
+
     public function mount($sale): void
     {
         $model = Sale::with('customer')->findOrFail($sale);
@@ -46,7 +49,7 @@ class Show extends Component
     private function sale(): Sale
     {
         return Sale::with([
-            'items', 'payments.method', 'payments.storeCredit', 'customer', 'user:id,name',
+            'items', 'payments.method', 'payments.storeCredit', 'customer', 'user:id,name', 'fiscalDocument',
             'canceller:id,name', 'cancelAuthorizer:id,name',
             'returns.user:id,name', 'returns.authorizer:id,name', 'returns.method', 'returns.storeCredit', 'returns.items.saleItem',
         ])->findOrFail($this->saleId);
@@ -80,13 +83,37 @@ class Show extends Component
         }
     }
 
-    public function render(SaleReceiptService $receipts): View
+    /** Emite de novo a NFC-e que não foi autorizada (ou a primeira, se a venda ficou sem nota). */
+    public function emitNfce(NfceService $nfce): void
+    {
+        Gate::authorize('fiscal.emitir');
+
+        if (! NfceService::validRecipient($this->recipientDocument)) {
+            $this->addError('recipientDocument', 'CPF ou CNPJ inválido.');
+
+            return;
+        }
+
+        try {
+            $document = $nfce->emitForSale($this->sale(), Auth::user(), $this->recipientDocument);
+            $document->isAuthorized()
+                ? session()->now('success', "NFC-e {$document->formattedNumber()} autorizada.")
+                : session()->now('error', 'A NFC-e não foi autorizada: '.$document->error_message);
+        } catch (BusinessRuleException $exception) {
+            session()->now('error', $exception->getMessage());
+        }
+    }
+
+    public function render(SaleReceiptService $receipts, NfceService $nfce): View
     {
         $sale = $this->sale();
         $canAuthorizeOnSite = Gate::allows('pdv.vender');
+        $document = $sale->fiscalDocument;
 
         return view('livewire.sales.show', [
             'sale' => $sale,
+            'document' => $document,
+            'canEmitNfce' => $sale->isCompleted() && Gate::allows('fiscal.emitir') && ($document?->isOpen() ?? $nfce->enabledFor($sale->store_id)),
             'whatsappUrl' => $receipts->whatsappUrl($sale, $this->phone),
             'canCancel' => $sale->isCompleted() && $sale->returns->isEmpty() && (Gate::allows('vendas.cancelar') || $canAuthorizeOnSite),
             'canReturn' => $sale->isCompleted() && $sale->items->sum(fn ($item) => $item->returnableQuantity()) > 0 && (Gate::allows('vendas.devolver') || $canAuthorizeOnSite),

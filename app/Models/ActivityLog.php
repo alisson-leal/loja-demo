@@ -86,6 +86,12 @@ class ActivityLog extends Model
         'fiscal.bulk_classified' => 'Classificação fiscal aplicada em lote',
         'fiscal.sheet_imported' => 'Planilha fiscal importada',
         'fiscal.sheet_exported' => 'Planilha fiscal baixada',
+        'fiscal.nfce_enabled' => 'Emissão de NFC-e ligada',
+        'fiscal.nfce_disabled' => 'Emissão de NFC-e desligada',
+        'fiscal.nfce_authorized' => 'NFC-e autorizada',
+        'fiscal.nfce_rejected' => 'NFC-e rejeitada',
+        'fiscal.nfce_cancelled' => 'NFC-e cancelada',
+        'fiscal.nfce_voided' => 'Número de NFC-e inutilizado',
     ];
 
     protected $fillable = [

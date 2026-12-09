@@ -139,6 +139,7 @@
             @endcanany
             @can('fiscal.ver')
                 <x-nav-link route="fiscal.index" icon="clipboard2-check" :active="['fiscal.index', 'fiscal.store']">Situação fiscal</x-nav-link>
+                <x-nav-link route="fiscal.documents" icon="receipt-cutoff">Notas fiscais</x-nav-link>
             @endcan
             @can('fiscal.produtos')
                 <x-nav-link route="fiscal.products" icon="upc" active="fiscal.products*">Classificação fiscal</x-nav-link>

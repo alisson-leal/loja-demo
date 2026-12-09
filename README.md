@@ -14,7 +14,13 @@ multa e juros por atraso) e importação de produtos por planilha CSV, além do 
 Cadastro fiscal (preparação da NFC-e): dados fiscais de cada loja (CNPJ, inclusive alfanumérico, inscrição estadual,
 regime, endereço com código IBGE, série e numeração), CSC e certificado digital A1 guardados criptografados, perfis fiscais
 (CFOP, CSOSN/CST, PIS e COFINS), NCM, CEST e origem de cada produto, planilha fiscal para o contador e a tela
-"Situação fiscal" com o que falta para emitir. A emissão da NFC-e em si ainda não está ligada.
+"Situação fiscal" com o que falta para emitir.
+
+NFC-e nas vendas (ligada por loja): emissão ao finalizar a venda, CPF na nota, DANFE para bobina de 80 mm com QR Code,
+nova tentativa da nota não autorizada, cancelamento junto com a venda dentro do prazo, inutilização de número e a tela
+"Notas fiscais". Por enquanto o emissor é o **simulador** (`NFCE_EMISSOR=simulador`): confere a nota como a Secretaria da
+Fazenda e devolve uma autorização fictícia, sem valor fiscal, só em homologação. O serviço de emissão real entra como um
+novo conector, sem mudar o resto do sistema.
 
 Segmento (`LOJA_SEGMENTO`): `infantil`, `adulto` ou `misto`. Em loja adulta somem os recursos de filhos dos clientes.
 

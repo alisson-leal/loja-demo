@@ -11,10 +11,17 @@
             <i class="bi bi-check-circle" aria-hidden="true"></i> O cadastro fiscal está completo.
         @else
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            {{ $blocking }} {{ $blocking === 1 ? 'pendência impede' : 'pendências impedem' }} a emissão de NFC-e. Veja abaixo o que falta.
+            {{ $blocking }} {{ $blocking === 1 ? 'pendência impede' : 'pendências impedem' }} a emissão de NFC-e com valor fiscal. Veja abaixo o que falta.
         @endif
-        <div class="small mt-1">A emissão da NFC-e ainda não está ligada neste sistema: aqui você prepara a empresa e os produtos.</div>
+        <div class="small mt-1" id="fiscal-driver">Emissor: <strong>{{ $driverLabel }}</strong>.@if ($simulated) As notas são conferidas como na Secretaria da Fazenda, mas não têm valor fiscal: servem para treinar e testar.@endif</div>
     </div>
+
+    @if ($openDocuments > 0)
+        <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" id="fiscal-open">
+            <span><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> {{ $openDocuments }} {{ $openDocuments === 1 ? 'venda está' : 'vendas estão' }} sem NFC-e autorizada.</span>
+            <a href="{{ route('fiscal.documents', ['status' => 'abertas']) }}" class="btn btn-sm btn-light">Ver notas</a>
+        </div>
+    @endif
 
     <div class="row g-3">
         @foreach ($stores as $item)
@@ -27,6 +34,13 @@
                                 <a href="{{ route('fiscal.store', $item['store']->id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil" aria-hidden="true"></i> Configurar</a>
                             @endcan
                         </div>
+                        <p class="small mb-2" data-nfce="{{ $item['store']->fiscalSettings?->nfce_enabled ? 'on' : 'off' }}">
+                            @if ($item['store']->fiscalSettings?->nfce_enabled)
+                                <span class="badge text-bg-success">NFC-e ligada</span> nas vendas · {{ $item['store']->fiscalSettings->environmentLabel() }}
+                            @else
+                                <span class="badge text-bg-secondary">NFC-e desligada</span>
+                            @endif
+                        </p>
                         <ul class="list-unstyled mb-0 fiscal-checks">
                             @foreach ($item['checks'] as $check)
                                 <li class="d-flex gap-2 py-1" data-check="{{ $check['key'] }}" data-status="{{ $check['status'] }}">

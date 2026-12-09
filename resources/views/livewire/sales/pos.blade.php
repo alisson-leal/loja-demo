@@ -209,6 +209,12 @@
                         <label for="notes" class="visually-hidden">Observação da venda</label>
                         <input id="notes" type="text" maxlength="255" class="form-control form-control-sm mt-3" placeholder="Observação (opcional)" wire:model="notes">
 
+                        @if ($emitsNfce)
+                            <label for="recipientDocument" class="visually-hidden">CPF ou CNPJ na nota</label>
+                            <input id="recipientDocument" type="text" maxlength="18" inputmode="text" autocomplete="off" class="form-control form-control-sm mt-2 @error('recipientDocument') is-invalid @enderror" placeholder="CPF na nota (se o cliente pedir)" wire:model="recipientDocument">
+                            @error('recipientDocument') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        @endif
+
                         <div class="d-flex gap-2 mt-3">
                             <button type="button" class="btn btn-light" wire:click="clearSale" wire:confirm="Limpar a venda em andamento?">Limpar</button>
                             <button type="button" id="pos-finalize" class="btn btn-primary flex-grow-1" wire:click="finalize" wire:loading.attr="disabled" wire:target="finalize" @disabled($cart === [] || $computation['remaining'] > 0)>Finalizar venda</button>
