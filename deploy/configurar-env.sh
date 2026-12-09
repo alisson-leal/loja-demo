@@ -44,6 +44,9 @@ definir APP_FORCE_HTTPS true
 definir LOG_STACK daily
 definir LOG_LEVEL warning
 definir LOG_DAILY_DAYS 30
+# Banco e usuário MySQL têm o nome do usuário do sistema (ver preparar-vps.sh).
+definir DB_DATABASE "$(id -un)"
+definir DB_USERNAME "$(id -un)"
 definir DB_PASSWORD "\"${DB_SENHA}\""
 definir SESSION_SECURE_COOKIE true
 definir SESSION_ENCRYPT true
