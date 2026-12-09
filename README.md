@@ -11,6 +11,11 @@ comissão de vendedores com fechamento mensal, etiquetas com código de barras (
 venda condicional (cliente leva para provar, com estoque reservado até o acerto), crediário próprio (carnê, com limite por cliente,
 multa e juros por atraso) e importação de produtos por planilha CSV, além do estoque inicial direto na grade do produto.
 
+Cadastro fiscal (preparação da NFC-e): dados fiscais de cada loja (CNPJ, inclusive alfanumérico, inscrição estadual,
+regime, endereço com código IBGE, série e numeração), CSC e certificado digital A1 guardados criptografados, perfis fiscais
+(CFOP, CSOSN/CST, PIS e COFINS), NCM, CEST e origem de cada produto, planilha fiscal para o contador e a tela
+"Situação fiscal" com o que falta para emitir. A emissão da NFC-e em si ainda não está ligada.
+
 Segmento (`LOJA_SEGMENTO`): `infantil`, `adulto` ou `misto`. Em loja adulta somem os recursos de filhos dos clientes.
 
 Tecnologias: PHP 8.3, Laravel 13, Livewire 4, Bootstrap 5, MySQL.
@@ -30,8 +35,10 @@ Com `DEMO_MODE=true` no `.env`:
 | Gerente | `gerente@lojademo.test` |
 | Vendedor | `vendedora@lojademo.test` |
 | Estoquista | `estoque@lojademo.test` |
+| Contador | `contador@lojademo.test` |
 
 - Os usuários de teste não podem ter senha nem dados alterados (são compartilhados pelos visitantes).
+- O envio de certificado digital e de CSC fica bloqueado. A Loja Centro usa o CNPJ alfanumérico de exemplo da Receita Federal.
 - Nenhum e-mail é enviado de verdade e o WhatsApp abre sem destinatário (os telefones são fictícios).
 - `php artisan demo:resetar` apaga tudo e gera os dados de novo. O agendador faz isso todo dia em `DEMO_RESET_AT` (padrão 03:00).
 

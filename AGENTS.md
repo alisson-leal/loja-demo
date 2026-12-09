@@ -30,6 +30,11 @@ Como a VPS é compartilhada, evitar processos pesados; a restauração diária r
   (o `SaleCalculator` recebe `unit`); em SQL, divida por `Quantity::scaleSql()` e conte peças com `Quantity::piecesSql()`.
   Exibir sempre com `formatQuantity()`/`Quantity::format`. A unidade é copiada para `sale_items.unit` e só muda sem movimentação.
   Fracionados não têm número de série nem entram na condicional.
+- **Fiscal (NFC-e, em preparação)**: dados de cada loja em `store_fiscal_settings`, só via `FiscalSettingsService`. CSC, certificado A1
+  e senha usam o cast `encrypted` (dependem da `APP_KEY`: trocar a chave exige reenviar o certificado e o CSC), ficam em `$hidden`,
+  nunca vão para a auditoria nem voltam para a tela, e são bloqueados no modo demonstração. CNPJ pode ser alfanumérico (`Support\Fiscal\Cnpj`).
+  Tabelas e formatos em `Support\Fiscal\FiscalCodes`. Produto tem `ncm`, `cest`, `origin` e `tax_profile_id` (nulo = perfil padrão),
+  validados por `ProductFiscalService::normalize`. `FiscalReadiness` diz o que falta para emitir.
 - Registros históricos (`ActivityLog`, `StockMovement`, `VariantCostHistory`, `CashMovement`, `SerialNumberEvent`) usam a trait `Immutable`: corrigir com novo lançamento, nunca editar.
 - Ações relevantes são auditadas com `AuditLogger`.
 - **Permissões**: catálogo em `config/loja.php` (`modules`, formato `modulo.operacao`), aplicadas com spatie/laravel-permission

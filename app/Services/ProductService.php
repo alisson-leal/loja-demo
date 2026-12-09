@@ -164,6 +164,16 @@ class ProductService
             $product->unit = $data['unit'];
         }
 
+        // Classificação fiscal: só os campos enviados. Manter um perfil que foi desativado é permitido.
+        $fiscal = array_intersect_key($data, array_flip(['ncm', 'cest', 'origin', 'tax_profile_id']));
+
+        if (array_key_exists('tax_profile_id', $fiscal) && $product->exists
+            && (int) $fiscal['tax_profile_id'] === (int) $product->tax_profile_id) {
+            unset($fiscal['tax_profile_id']);
+        }
+
+        $product->fill(ProductFiscalService::normalize($fiscal));
+
         if ($product->isFractional() && $product->tracks_serial) {
             throw new BusinessRuleException('Produto vendido por metro ou quilo não tem controle de número de série.');
         }

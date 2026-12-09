@@ -7,10 +7,12 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Models\TaxProfile;
 use App\Models\VariationAttribute;
 use App\Models\VariationValue;
 use App\Services\ProductService;
 use App\Services\StockEntryService;
+use App\Support\Fiscal\FiscalCodes;
 use App\Support\Quantity;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -63,6 +65,15 @@ class Form extends Component
     /** A unidade só muda enquanto o produto não tem movimentação. */
     #[Locked]
     public bool $unitLocked = false;
+
+    /** Classificação fiscal (NFC-e). */
+    public string $ncm = '';
+
+    public string $cest = '';
+
+    public string $origin = '0';
+
+    public string $taxProfileId = '';
 
     /** @var array<int, list<string>> */
     public array $selectedValues = [];
@@ -119,6 +130,10 @@ class Form extends Component
         $this->warrantyMonths = (string) ($product->warranty_months ?? '');
         $this->unit = $product->unit;
         $this->unitLocked = $product->variants->contains(fn ($variant) => $variant->hasHistory() || $variant->stock_on_hand !== 0);
+        $this->ncm = FiscalCodes::formatNcm($product->ncm);
+        $this->cest = FiscalCodes::formatCest($product->cest);
+        $this->origin = (string) $product->origin;
+        $this->taxProfileId = (string) $product->tax_profile_id;
 
         foreach ($product->variants as $variant) {
             foreach ($variant->values as $value) {
@@ -367,6 +382,12 @@ class Form extends Component
             'tracksSerial' => ['boolean'],
             'warrantyMonths' => ['nullable', 'integer', 'min:0', 'max:120'],
             'unit' => ['required', Rule::in(array_keys(Quantity::UNITS))],
+            'ncm' => ['nullable', fn ($a, $value, $fail) => FiscalCodes::isNcm($value) ? null : $fail('O NCM tem 8 números (ex.: 6109.10.00).')],
+            'cest' => ['nullable', fn ($a, $value, $fail) => FiscalCodes::isCest($value) ? null : $fail('O CEST tem 7 números (ex.: 28.038.00).')],
+            'origin' => ['required', Rule::in(array_map('strval', array_keys(FiscalCodes::ORIGINS)))],
+            'taxProfileId' => ['nullable', Rule::exists('tax_profiles', 'id')->where(fn ($query) => $query
+                ->where('is_active', true)
+                ->when($this->productId, fn ($q) => $q->orWhere('id', Product::whereKey($this->productId)->value('tax_profile_id'))))],
             'rows' => ['required', 'array', 'min:1', 'max:'.self::MAX_COMBINATIONS],
             'uploads.*' => self::IMAGE_RULES,
         ];
@@ -396,7 +417,7 @@ class Form extends Component
             'name' => 'nome', 'description' => 'descrição', 'categoryId' => 'categoria', 'brandId' => 'marca',
             'supplierId' => 'fornecedor', 'internalCode' => 'código interno', 'sku' => 'SKU',
             'costPrice' => 'custo', 'salePrice' => 'preço de venda', 'rows' => 'variações',
-            'warrantyMonths' => 'garantia',
+            'warrantyMonths' => 'garantia', 'ncm' => 'NCM', 'cest' => 'CEST', 'origin' => 'origem', 'taxProfileId' => 'perfil fiscal',
         ];
 
         foreach (array_keys($this->rows) as $i) {
@@ -440,6 +461,10 @@ class Form extends Component
             'tracks_serial' => $this->tracksSerial,
             'warranty_months' => $this->warrantyMonths === '' ? null : (int) $this->warrantyMonths,
             'unit' => $this->unit,
+            'ncm' => $this->ncm,
+            'cest' => $this->cest,
+            'origin' => $this->origin,
+            'tax_profile_id' => $this->taxProfileId,
         ];
 
         if ($this->unitLocked) {
@@ -520,6 +545,9 @@ class Form extends Component
             'maxImages' => ProductService::MAX_IMAGES,
             'fractional' => Quantity::isFractional($this->unit),
             'qtyStep' => Quantity::isFractional($this->unit) ? '0.001' : '1',
+            'taxProfiles' => TaxProfile::orderBy('name')->get()->filter(fn ($p) => $p->is_active || (string) $p->id === $this->taxProfileId),
+            'defaultTaxProfile' => TaxProfile::default(),
+            'origins' => FiscalCodes::ORIGINS,
         ])->title($this->productId ? 'Editar produto' : 'Novo produto');
     }
 }

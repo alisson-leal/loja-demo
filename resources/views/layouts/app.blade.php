@@ -134,6 +134,19 @@
                 @endcanany
             @endif
 
+            @canany(['fiscal.ver', 'fiscal.produtos', 'fiscal.configurar'])
+                <p class="app-nav-title">Fiscal</p>
+            @endcanany
+            @can('fiscal.ver')
+                <x-nav-link route="fiscal.index" icon="clipboard2-check" :active="['fiscal.index', 'fiscal.store']">Situação fiscal</x-nav-link>
+            @endcan
+            @can('fiscal.produtos')
+                <x-nav-link route="fiscal.products" icon="upc" active="fiscal.products*">Classificação fiscal</x-nav-link>
+            @endcan
+            @can('fiscal.ver')
+                <x-nav-link route="fiscal.profiles" icon="sliders">Perfis fiscais</x-nav-link>
+            @endcan
+
             @canany(['usuarios.ver', 'perfis.ver', 'auditoria.ver', 'lojas.gerir'])
                 <p class="app-nav-title">Administração</p>
             @endcanany

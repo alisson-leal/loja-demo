@@ -227,6 +227,14 @@ return [
                 'acertar' => 'Fazer o acerto (devolução e venda)',
             ],
         ],
+        'fiscal' => [
+            'label' => 'Fiscal (NFC-e)',
+            'operations' => [
+                'ver' => 'Consultar a situação fiscal e as pendências',
+                'produtos' => 'Classificar produtos (NCM, CEST, origem e perfil fiscal)',
+                'configurar' => 'Configurar dados fiscais das lojas, certificado digital e perfis fiscais',
+            ],
+        ],
         'lojas' => [
             'label' => 'Lojas (filiais)',
             'operations' => [
@@ -278,7 +286,11 @@ return [
             'relatorios.vendas', 'relatorios.produtos', 'relatorios.resultado',
             'comissoes.ver_propria', 'comissoes.ver', 'comissoes.fechar',
             'crediario.vender', 'crediario.receber', 'crediario.gerir', 'condicional.criar', 'condicional.acertar',
-            'lojas.ver_todas', 'estoque.transferir',
+            'lojas.ver_todas', 'estoque.transferir', 'fiscal.ver',
+        ],
+        // Para o contador da loja: classifica os produtos sem mexer em preços e estoque.
+        'Contador' => [
+            'produtos.ver', 'fiscal.ver', 'fiscal.produtos',
         ],
         'Vendedor' => [
             'produtos.ver', 'estoque.ver', 'pdv.vender', 'pdv.desconto', 'caixa.operar', 'clientes.criar', 'marketing.whatsapp', 'comissoes.ver_propria',

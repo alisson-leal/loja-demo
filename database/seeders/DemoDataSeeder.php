@@ -7,6 +7,7 @@ use App\Enums\MovementType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Brand;
 use App\Models\CashSession;
+use App\Models\Category;
 use App\Models\Consignment;
 use App\Models\Customer;
 use App\Models\CustomerSegment;
@@ -16,6 +17,7 @@ use App\Models\MarketingCampaign;
 use App\Models\MarketingMessage;
 use App\Models\Payable;
 use App\Models\PaymentMethod;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Receivable;
 use App\Models\Sale;
@@ -35,6 +37,7 @@ use App\Services\ConsentService;
 use App\Services\ConsignmentService;
 use App\Services\CrediarioService;
 use App\Services\CustomerService;
+use App\Services\FiscalSettingsService;
 use App\Services\MarketingEmailSender;
 use App\Services\PayableService;
 use App\Services\ProductService;
@@ -45,6 +48,7 @@ use App\Services\StockEntryService;
 use App\Services\StockService;
 use App\Services\StockTransferService;
 use App\Services\StoreService;
+use App\Services\TaxProfileService;
 use App\Services\WhatsAppQueueService;
 use App\Support\CurrentStore;
 use App\Support\CustomerFilter;
@@ -72,6 +76,7 @@ class DemoDataSeeder extends Seeder
         ['email' => 'gerente@lojademo.test', 'name' => 'Carla Mendes', 'role' => 'Gerente', 'hint' => 'Financeiro, relatórios, marketing e equipe'],
         ['email' => 'vendedora@lojademo.test', 'name' => 'Juliana Rocha', 'role' => 'Vendedor', 'hint' => 'Frente de caixa, clientes e fila do WhatsApp'],
         ['email' => 'estoque@lojademo.test', 'name' => 'Marcos Silva', 'role' => 'Estoquista', 'hint' => 'Produtos, entradas e inventário'],
+        ['email' => 'contador@lojademo.test', 'name' => 'Paulo Contábil', 'role' => 'Contador', 'hint' => 'Situação fiscal e classificação dos produtos'],
     ];
 
     private const FIRST_NAMES = ['Ana', 'Beatriz', 'Camila', 'Daniela', 'Eduarda', 'Fernanda', 'Gabriela', 'Helena', 'Isabela', 'Jéssica', 'Karina', 'Larissa', 'Mariana', 'Natália', 'Patrícia', 'Raquel', 'Sabrina', 'Tatiane', 'Vanessa', 'Yasmin', 'Aline', 'Bruna', 'Carolina', 'Débora', 'Elaine', 'Flávia', 'Giovana', 'Lívia', 'Priscila', 'Renata', 'Rafael', 'Bruno', 'Carlos', 'Diego', 'Felipe', 'Gustavo', 'Henrique', 'Leonardo', 'Marcelo', 'Thiago'];
@@ -213,6 +218,7 @@ class DemoDataSeeder extends Seeder
                 $this->stores();
                 $this->paymentTerms();
                 $this->catalog();
+                $this->fiscal();
                 $this->initialStock($start);
                 $this->openBranch($start);
                 $this->createCustomers($start, 170);
@@ -488,6 +494,52 @@ class DemoDataSeeder extends Seeder
 
         $this->serialProduct($categories['Acessórios']->id);
         $this->fractionalProducts();
+    }
+
+    /**
+     * Cadastro fiscal de exemplo. A Loja Centro usa o CNPJ alfanumérico de exemplo
+     * da Receita Federal (não é de nenhuma empresa) e fica sem certificado.
+     * Algumas categorias ficam sem NCM de propósito, para mostrar as pendências.
+     */
+    private function fiscal(): void
+    {
+        $admin = $this->users['admin'];
+        $profiles = app(TaxProfileService::class);
+        $base = ['icms_cst' => null, 'icms_rate' => 0, 'pis_cst' => '49', 'cofins_cst' => '49', 'ibscbs_cst' => null, 'ibscbs_class' => null, 'is_active' => true];
+
+        $profiles->save(null, ['name' => 'Revenda - Simples Nacional', 'cfop' => '5102', 'icms_csosn' => '102',
+            'notes' => 'Exemplo da demonstração: confirme com o contador.'] + $base, $admin);
+        $substitution = $profiles->save(null, ['name' => 'Revenda com substituição tributária', 'cfop' => '5405', 'icms_csosn' => '500',
+            'notes' => 'Calçados e outros itens com ICMS retido antes.'] + $base, $admin);
+
+        $ncm = [
+            'Meninas/Vestidos' => '62044200', 'Meninas/Blusas' => '61061000', 'Meninas/Saias e shorts' => '62046200',
+            'Meninas/Conjuntos' => '61042200', 'Meninos/Camisetas' => '61091000', 'Meninos/Bermudas' => '62034200',
+            'Meninos/Calças' => '62034200', 'Meninos/Conjuntos' => '61032200', 'Bebês/Bodies' => '61112000',
+            'Bebês/Macacões' => '61112000', 'Calçados' => '64029990',
+        ];
+
+        foreach (Category::with('parent')->get() as $category) {
+            $path = $category->parent ? "{$category->parent->name}/{$category->name}" : $category->name;
+
+            if (isset($ncm[$path])) {
+                Product::where('category_id', $category->id)->update(array_filter([
+                    'ncm' => $ncm[$path],
+                    'tax_profile_id' => $path === 'Calçados' ? $substitution->id : null,
+                ]));
+            }
+        }
+
+        $settings = app(FiscalSettingsService::class);
+        $main = Store::findOrFail($this->mainId);
+        $settings->saveCompany($main, [
+            'legal_name' => 'Loja Demo Moda Infantil Ltda', 'cnpj' => '12ABC34501DE35', 'state_registration' => '199999999',
+            'municipal_registration' => null, 'tax_regime' => 1, 'zip' => '64000000', 'street' => 'Rua das Flores', 'number' => '100',
+            'complement' => null, 'district' => 'Centro', 'city_code' => '2211001', 'city_name' => 'Teresina', 'state' => 'PI',
+            'nfce_series' => 1, 'nfce_next_number' => 1,
+        ], $admin);
+        // Na demonstração o CSC não pode ser enviado pela tela; o de exemplo é gravado direto.
+        $main->fiscalSettings()->firstOrFail()->forceFill(['csc_id' => '1', 'csc_token' => 'DEMONSTRACAO0000CSC0000000000000000'])->save();
     }
 
     /** Tecido e fita por metro, bala a granel por quilo: mostram a venda fracionada. */

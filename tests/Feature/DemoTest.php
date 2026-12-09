@@ -6,6 +6,7 @@ use App\Livewire\Account\ChangePassword;
 use App\Models\CashSession;
 use App\Models\Consignment;
 use App\Models\Customer;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Receivable;
 use App\Models\Sale;
@@ -13,6 +14,7 @@ use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\Store;
 use App\Models\StoreStock;
+use App\Models\TaxProfile;
 use App\Models\User;
 use App\Support\WhatsApp;
 use Database\Seeders\DemoDataSeeder;
@@ -43,6 +45,17 @@ class DemoTest extends TestCase
         $this->assertTrue(StockTransfer::where('status', StockTransfer::RECEIVED)->exists());
         $this->assertSame(1, StockTransfer::where('status', StockTransfer::IN_TRANSIT)->count(), 'Uma transferência a caminho para demonstrar.');
         $this->assertGreaterThanOrEqual(2, Consignment::where('status', Consignment::OPEN)->count(), 'Condicionais com o cliente para demonstrar.');
+
+        // Cadastro fiscal de exemplo, com pendências para mostrar a tela.
+        $main = Store::where('is_main', true)->sole()->fiscalSettings;
+        $this->assertSame('12ABC34501DE35', $main->cnpj);
+        $this->assertTrue($main->hasCsc());
+        $this->assertFalse($main->hasCertificate());
+        $this->assertNull($branch->fiscalSettings);
+        $this->assertSame(2, TaxProfile::count());
+        $this->assertTrue(Product::whereNotNull('ncm')->exists());
+        $this->assertTrue(Product::whereNull('ncm')->exists());
+        $this->assertTrue(User::where('email', 'contador@lojademo.test')->sole()->can('fiscal.produtos'));
 
         // O saldo de cada loja bate com as movimentações daquela loja.
         foreach (StoreStock::inRandomOrder()->limit(30)->get() as $row) {

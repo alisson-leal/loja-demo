@@ -12,7 +12,7 @@
 */
 
 return [
-    'sections' => ['Primeiros passos', 'Vendas', 'Clientes', 'Marketing', 'Financeiro', 'Relatórios', 'Catálogo', 'Estoque', 'Administração', 'Minha conta'],
+    'sections' => ['Primeiros passos', 'Vendas', 'Clientes', 'Marketing', 'Financeiro', 'Relatórios', 'Catálogo', 'Estoque', 'Fiscal', 'Administração', 'Minha conta'],
 
     'topics' => [
         'como-usar' => [
@@ -377,6 +377,7 @@ return [
                 'Em **Garantia (meses)**, informe o prazo de garantia da loja: ele sai no comprovante. Marque **Controlar número de série** para eletrônicos e aparelhos: cada unidade passa a ter o seu número na entrada e na venda (ligue com o estoque do produto zerado).',
                 'Em **Vendido por**, escolha **Metro** (tecidos, fitas, cabos) ou **Quilo** (granel). Preço, custo, estoque mínimo e saldo passam a ser por metro ou quilo, com até 3 casas decimais. A unidade só muda enquanto o produto não tem movimentação de estoque.',
                 'Para cadastrar muitos produtos de uma vez, use **Importar**.',
+                'Em **Dados fiscais**, informe NCM, CEST, perfil fiscal e origem: eles vão para a nota fiscal (NFC-e).',
             ],
         ],
 
@@ -562,6 +563,64 @@ return [
                 'Use **Ver peças** para conferir o que foi enviado.',
             ],
             'tips' => ['O número amarelo no menu mostra quantas transferências estão a caminho da sua loja.'],
+        ],
+
+        'situacao-fiscal' => [
+            'title' => 'Situação fiscal e dados da empresa',
+            'section' => 'Fiscal',
+            'icon' => 'clipboard2-check',
+            'can' => ['fiscal.ver'],
+            'routes' => ['fiscal.index', 'fiscal.store'],
+            'intro' => 'Preparação para a nota fiscal ao consumidor (NFC-e): mostra, loja por loja, o que já está pronto e o que falta.',
+            'steps' => [
+                'Cada item aparece com um sinal: verde está pronto, amarelo pede atenção e vermelho impede a emissão.',
+                ['text' => 'Clique em **Configurar** na loja. Preencha razão social, CNPJ, inscrição estadual, regime tributário e o endereço fiscal, com o código do município no IBGE. Clique em **Salvar dados fiscais**.', 'can' => ['fiscal.configurar']],
+                ['text' => 'Informe o **CSC**, gerado no site da Secretaria da Fazenda do estado, e clique em **Salvar CSC**.', 'can' => ['fiscal.configurar']],
+                ['text' => 'Em **Certificado digital A1**, escolha o arquivo .pfx da empresa, digite a senha e clique em **Enviar certificado**. O sistema confere a senha, a validade e se o certificado é do mesmo CNPJ.', 'can' => ['fiscal.configurar']],
+            ],
+            'tips' => [
+                'O CNPJ alfanumérico (com letras) é aceito.',
+                'O CSC, o certificado e a senha ficam guardados criptografados e não aparecem de novo na tela. Para trocar, envie o novo.',
+                'Trinta dias antes de o certificado vencer, a situação fiscal passa a mostrar um aviso.',
+            ],
+        ],
+
+        'classificacao-fiscal' => [
+            'title' => 'Classificação fiscal dos produtos',
+            'section' => 'Fiscal',
+            'icon' => 'upc',
+            'can' => ['fiscal.produtos'],
+            'routes' => ['fiscal.products'],
+            'intro' => 'NCM, CEST, origem e perfil fiscal de cada produto, usados nos itens da nota.',
+            'steps' => [
+                'A lista começa pelos produtos **Sem NCM**. Clique em **Classificar**, preencha e clique em **Salvar**.',
+                'Para muitos produtos parecidos, use **Em lote**: escolha a categoria e os campos e clique em **Aplicar**. Deixe marcado **Só nos produtos ainda sem NCM** para não sobrescrever o que já foi feito.',
+                'Para o contador, use **Planilha**: baixe a planilha, peça para preencher e envie de volta. Clique em **Conferir planilha** e depois em **Gravar alterações**.',
+            ],
+            'tips' => [
+                'O NCM é obrigatório em todo item da NFC-e. O CEST é exigido em produtos com substituição tributária.',
+                'Produto sem perfil fiscal usa o perfil padrão.',
+                'Os mesmos campos aparecem no cadastro do produto, em **Dados fiscais**.',
+            ],
+        ],
+
+        'perfis-fiscais' => [
+            'title' => 'Perfis fiscais',
+            'section' => 'Fiscal',
+            'icon' => 'sliders',
+            'can' => ['fiscal.ver'],
+            'routes' => ['fiscal.profiles'],
+            'intro' => 'Cada perfil reúne a tributação de um grupo de produtos: CFOP, ICMS, PIS e COFINS.',
+            'steps' => [
+                ['text' => 'Clique em **Novo perfil**. Informe o nome, o CFOP (5102 na revenda comum) e o ICMS: CSOSN no Simples Nacional, CST e alíquota no regime normal. Escolha o CST do PIS e da COFINS e clique em **Salvar**.', 'can' => ['fiscal.configurar']],
+                ['text' => 'Use **Tornar padrão** no perfil que vale para a maioria dos produtos.', 'can' => ['fiscal.configurar']],
+                'Na lista, a coluna **Produtos** mostra quantos produtos usam cada perfil.',
+            ],
+            'tips' => [
+                'Produtos com substituição tributária (por exemplo, bebidas e alguns calçados) costumam ter um perfil próprio, com CFOP 5405 e CSOSN 500 ou CST 60.',
+                'Os campos de IBS/CBS são da reforma tributária e podem ficar em branco por enquanto.',
+                'Defina os perfis com o contador da loja.',
+            ],
         ],
 
         'lojas' => [

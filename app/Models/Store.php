@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** Loja (filial). A loja principal guarda os saldos antigos e recebe o que não tiver loja. */
 class Store extends Model
@@ -19,6 +20,11 @@ class Store extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class);
+    }
+
+    public function fiscalSettings(): HasOne
+    {
+        return $this->hasOne(StoreFiscalSetting::class);
     }
 
     public function scopeActive(Builder $query): Builder

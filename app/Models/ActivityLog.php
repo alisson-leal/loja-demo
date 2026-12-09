@@ -76,6 +76,16 @@ class ActivityLog extends Model
         'consignment.sold' => 'Condicional paga',
         'product.imported' => 'Produtos importados de planilha',
         'finance.category_saved' => 'Categoria de despesa salva',
+        'fiscal.company_saved' => 'Dados fiscais da loja salvos',
+        'fiscal.csc_saved' => 'CSC da NFC-e alterado',
+        'fiscal.certificate_uploaded' => 'Certificado digital enviado',
+        'fiscal.certificate_removed' => 'Certificado digital removido',
+        'fiscal.profile_saved' => 'Perfil fiscal salvo',
+        'fiscal.profile_default' => 'Perfil fiscal padrão alterado',
+        'fiscal.product_classified' => 'Classificação fiscal do produto alterada',
+        'fiscal.bulk_classified' => 'Classificação fiscal aplicada em lote',
+        'fiscal.sheet_imported' => 'Planilha fiscal importada',
+        'fiscal.sheet_exported' => 'Planilha fiscal baixada',
     ];
 
     protected $fillable = [

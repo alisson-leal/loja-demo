@@ -114,6 +114,36 @@
 
         <div class="card mb-3">
             <div class="card-body">
+                <h2 class="h6">Dados fiscais</h2>
+                <p class="small text-body-secondary">Usados na nota fiscal (NFC-e). Na dúvida, confirme com o contador.</p>
+                <div class="row g-3">
+                    <div class="col-6 col-md-3"><x-text-field name="ncm" label="NCM" maxlength="10" inputmode="numeric" hint="8 números. Ex.: 6109.10.00" /></div>
+                    <div class="col-6 col-md-3"><x-text-field name="cest" label="CEST" maxlength="9" inputmode="numeric" hint="Só com substituição tributária." /></div>
+                    <div class="col-12 col-md-6">
+                        <label for="taxProfileId" class="form-label">Perfil fiscal</label>
+                        <select id="taxProfileId" wire:model="taxProfileId" class="form-select @error('taxProfileId') is-invalid @enderror">
+                            <option value="">Padrão{{ $defaultTaxProfile ? " ({$defaultTaxProfile->name})" : '' }}</option>
+                            @foreach ($taxProfiles as $profile)
+                                <option value="{{ $profile->id }}">{{ $profile->name }}{{ $profile->is_active ? '' : ' (inativo)' }}</option>
+                            @endforeach
+                        </select>
+                        @error('taxProfileId') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="origin" class="form-label">Origem da mercadoria</label>
+                        <select id="origin" wire:model="origin" class="form-select @error('origin') is-invalid @enderror">
+                            @foreach ($origins as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('origin') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
                 <h2 class="h6">Imagens</h2>
                 <p class="small text-body-secondary">Até {{ $maxImages }} imagens JPG, PNG ou WEBP, com no máximo 5 MB cada. A primeira é a principal.</p>
 

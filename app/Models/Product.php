@@ -12,9 +12,23 @@ class Product extends Model
     protected $fillable = [
         'internal_code', 'sku', 'name', 'description', 'category_id', 'brand_id',
         'supplier_id', 'cost_price', 'sale_price', 'is_active', 'tracks_serial', 'warranty_months', 'unit',
+        'ncm', 'cest', 'origin', 'tax_profile_id',
     ];
 
-    protected $attributes = ['unit' => Quantity::UNIT];
+    protected $attributes = ['unit' => Quantity::UNIT, 'origin' => 0];
+
+    /** Unidade comercial na nota fiscal. */
+    public const FISCAL_UNITS = [Quantity::UNIT => 'UN', Quantity::METER => 'M', Quantity::KILO => 'KG'];
+
+    public function fiscalUnit(): string
+    {
+        return self::FISCAL_UNITS[$this->unit] ?? 'UN';
+    }
+
+    public function taxProfile(): BelongsTo
+    {
+        return $this->belongsTo(TaxProfile::class);
+    }
 
     /** Vendido por metro ou quilo: quantidades em milésimos (ver App\Support\Quantity). */
     public function isFractional(): bool
@@ -40,6 +54,7 @@ class Product extends Model
             'is_active' => 'boolean',
             'tracks_serial' => 'boolean',
             'warranty_months' => 'integer',
+            'origin' => 'integer',
         ];
     }
 

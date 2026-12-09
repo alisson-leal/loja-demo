@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Supplier;
+use App\Models\TaxProfile;
 use App\Models\User;
 use App\Models\VariationAttribute;
 use App\Models\VariationValue;
@@ -40,12 +41,17 @@ class ProductImportService
         'estoque_inicial' => 'Quantidade em estoque (opcional; vira uma entrada de mercadorias)',
         'estoque_minimo' => 'Estoque mínimo (opcional)',
         'descricao' => 'Descrição do produto (opcional)',
+        'ncm' => 'NCM com 8 números (opcional, ex.: 6109.10.00)',
+        'cest' => 'CEST com 7 números (opcional, só com substituição tributária)',
+        'origem' => 'Origem da mercadoria, de 0 a 8 (opcional; vazio = 0, nacional)',
+        'perfil_fiscal' => 'Nome do perfil fiscal (opcional; vazio = perfil padrão)',
     ];
 
     private const ALIASES = [
         'produto' => 'nome', 'preco' => 'preco_venda', 'valor' => 'preco_venda', 'custo' => 'preco_custo',
         'ean' => 'codigo_barras', 'codigo_de_barras' => 'codigo_barras', 'numeracao' => 'variacao', 'tamanho' => 'variacao', 'voltagem' => 'variacao', 'largura' => 'variacao', 'medida' => 'variacao', 'capacidade' => 'variacao',
         'estoque' => 'estoque_inicial', 'quantidade' => 'estoque_inicial', 'qtd' => 'estoque_inicial', 'minimo' => 'estoque_minimo',
+        'perfil' => 'perfil_fiscal', 'classificacao_fiscal' => 'ncm',
     ];
 
     public function __construct(
@@ -82,6 +88,7 @@ class ProductImportService
         $products = [];
         $barcodes = [];
         $skus = [];
+        $profiles = TaxProfile::active()->get()->keyBy(fn (TaxProfile $profile) => Str::lower($profile->name));
 
         foreach ($lines as $number => $cells) {
             $row = [];
@@ -132,6 +139,23 @@ class ProductImportService
             }
             unset($seen);
 
+            $fiscal = [];
+
+            try {
+                $profileName = $row['perfil_fiscal'] ?? '';
+                if ($profileName !== '' && ! isset($profiles[Str::lower($profileName)])) {
+                    throw new BusinessRuleException("perfil fiscal \"{$profileName}\" não existe ou está inativo.");
+                }
+                $fiscal = ProductFiscalService::normalize([
+                    'ncm' => $row['ncm'] ?? '',
+                    'cest' => $row['cest'] ?? '',
+                    'origin' => ($row['origem'] ?? '') === '' ? 0 : (ctype_digit($row['origem']) ? (int) $row['origem'] : -1),
+                    'tax_profile_id' => $profileName !== '' ? $profiles[Str::lower($profileName)]->id : null,
+                ]);
+            } catch (BusinessRuleException $exception) {
+                $errors[] = "{$line}: ".lcfirst($exception->getMessage());
+            }
+
             $key = Str::lower($name);
             $variantKey = Str::lower(($row['variacao'] ?? '').'|'.($row['cor'] ?? ''));
 
@@ -142,6 +166,7 @@ class ProductImportService
                 'brand' => $row['marca'] ?? '',
                 'supplier' => $row['fornecedor'] ?? '',
                 'description' => $row['descricao'] ?? '',
+                'fiscal' => $fiscal,
                 'line' => $number,
                 'variants' => [],
             ];
@@ -234,7 +259,7 @@ class ProductImportService
                     'is_active' => true,
                     'internal_code' => null,
                     'sku' => null,
-                ], $rows);
+                ] + ($item['fiscal'] ?? []), $rows);
 
                 if (! $withStock) {
                     continue;
