@@ -35,7 +35,7 @@ return [
 
     /*
     | Segmento da loja: "infantil", "adulto", "misto" (moda), "eletronicos",
-    | "armarinho" ou "variedades". Os recursos de filhos (cadastro, aniversário
+    | "armarinho", "variedades" ou "mercearia". Os recursos de filhos (cadastro, aniversário
     | do filho e filtros por idade/tamanho) só aparecem em "infantil" e "misto".
     | O segmento define as variações iniciais e a planilha de importação.
     */
@@ -58,6 +58,8 @@ return [
         'enabled' => (bool) env('DEMO_MODE', false),
         'password' => env('DEMO_PASSWORD', 'demo1234'),
         'reset_at' => env('DEMO_RESET_AT', '03:00'),
+        // Meses de movimento simulado: menos meses deixam a restauração mais rápida e leve.
+        'months' => max(1, (int) env('DEMO_MESES', 6)),
     ],
 
     /*

@@ -59,13 +59,15 @@ use App\Support\Quantity;
 use App\Support\SaleCalculator;
 use App\Support\StoreSegment;
 use Carbon\CarbonImmutable;
+use Database\Seeders\Demo\GroceryCatalog;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Loja de demonstração: dados FICTÍCIOS de uma loja de moda infantil, dos
+ * Loja de demonstração: dados FICTÍCIOS de uma loja de moda infantil (ou de uma
+ * mercearia, com LOJA_SEGMENTO=mercearia; ver Demo\GroceryCatalog), dos
  * últimos meses até ontem. Tudo passa pelos serviços do sistema (estoque,
  * caixa, vendas, financeiro e marketing), com as datas simuladas, para que os
  * números fechem entre si como em uma loja real. Não roda se já houver vendas.
@@ -192,7 +194,15 @@ class DemoDataSeeder extends Seeder
 
     private int $barcodeSeq = 0;
 
-    public function __construct(private int $months = 6) {}
+    private int $months;
+
+    /** Demonstração de mercearia (LOJA_SEGMENTO=mercearia) em vez de moda. */
+    private bool $grocery = false;
+
+    public function __construct(?int $months = null)
+    {
+        $this->months = $months ?? (int) config('loja.demo.months', 6);
+    }
 
     public function run(): void
     {
@@ -203,6 +213,7 @@ class DemoDataSeeder extends Seeder
         }
 
         mt_srand(20261117);
+        $this->grocery = StoreSegment::current() === 'mercearia';
         $this->call([RolesAndPermissionsSeeder::class, VariationAttributesSeeder::class, PaymentMethodsSeeder::class]);
 
         // Nenhum e-mail sai durante a geração, e os de marketing não esperam o limite por hora.
@@ -291,16 +302,19 @@ class DemoDataSeeder extends Seeder
         $admin = $this->users['admin'];
         $this->mainId = CurrentStore::mainId();
 
-        $main = $service->save(Store::findOrFail($this->mainId), ['name' => 'Loja Centro', 'code' => 'CENTRO', 'phone' => '(86) 3200-0000',
-            'address' => 'Rua das Flores, 100 - Centro', 'city' => 'Teresina', 'is_active' => true], $admin);
+        [$mainStore, $branchStore] = $this->grocery ? GroceryCatalog::STORES
+            : [['Loja Centro', 'CENTRO', 'Rua das Flores, 100 - Centro'], ['Loja Shopping', 'SHOP', 'Av. Demonstração, 500 - Shopping, piso L1']];
+
+        $main = $service->save(Store::findOrFail($this->mainId), ['name' => $mainStore[0], 'code' => $mainStore[1], 'phone' => '(86) 3200-0000',
+            'address' => $mainStore[2], 'city' => 'Teresina', 'is_active' => true], $admin);
         $service->syncUsers($main, [$this->users['vendedora']->id, $this->users['estoque']->id], $admin);
 
         if ((int) config('loja.plan.max_stores') < 2) {
             return;
         }
 
-        $branch = $service->save(null, ['name' => 'Loja Shopping', 'code' => 'SHOP', 'phone' => '(86) 3200-0001',
-            'address' => 'Av. Demonstração, 500 - Shopping, piso L1', 'city' => 'Teresina', 'is_active' => true], $admin);
+        $branch = $service->save(null, ['name' => $branchStore[0], 'code' => $branchStore[1], 'phone' => '(86) 3200-0001',
+            'address' => $branchStore[2], 'city' => 'Teresina', 'is_active' => true], $admin);
         $service->syncUsers($branch, [$this->users['bruna']->id, $this->users['estoque']->id], $admin);
         $this->branchId = $branch->id;
     }
@@ -345,7 +359,7 @@ class DemoDataSeeder extends Seeder
         }
 
         $this->at($start->setTime(7, 40));
-        $transferId = $this->sendTransfer($items, 'Estoque de abertura da Loja Shopping');
+        $transferId = $this->sendTransfer($items, 'Estoque de abertura da filial');
         $this->at($start->setTime(8, 10));
         $this->receiveTransfer($transferId);
     }
@@ -370,10 +384,11 @@ class DemoDataSeeder extends Seeder
         }
 
         $items = [];
-        foreach (array_keys($this->variants) as $id) {
+        foreach ($this->variants as $id => $info) {
+            [$low, $send] = $this->grocery ? [$info['weight'] * 3, $info['weight'] * 5 + mt_rand(4, 8)] : [2, mt_rand(3, 5)];
             $spare = $this->stockAt($this->mainId, $id) - 3;
-            if ($this->stockAt($this->branchId, $id) <= 2 && $spare > 0) {
-                $items[] = ['variant_id' => $id, 'quantity' => min($spare, mt_rand(3, 5))];
+            if ($this->stockAt($this->branchId, $id) <= $low && $spare > 0) {
+                $items[] = ['variant_id' => $id, 'quantity' => min($spare, $send)];
             }
         }
 
@@ -417,8 +432,135 @@ class DemoDataSeeder extends Seeder
         }
     }
 
+    /** @var array<int, array{0: ?string, 1: string}> produto => [NCM, perfil fiscal] (mercearia) */
+    private array $groceryFiscal = [];
+
+    /** Catálogo da mercearia: itens por unidade (alguns com volume ou peso) e itens por quilo. */
+    private function groceryCatalog(): void
+    {
+        $catalog = app(CatalogService::class);
+        $admin = $this->users['admin'];
+        $categories = [];
+        $suppliers = [];
+
+        $categoryId = function (string $name) use (&$categories, $catalog): int {
+            return $categories[$name] ??= $catalog->saveCategory(null, $name, null, true)->id;
+        };
+        $supplierId = function (string $brand) use (&$suppliers, $catalog): int {
+            $name = GroceryCatalog::SUPPLIERS[$brand];
+
+            return $suppliers[$name] ??= $catalog->saveSupplier(null, [
+                'name' => $name, 'contact_name' => $this->pick(self::FIRST_NAMES).' '.$this->pick(self::LAST_NAMES),
+                'phone' => $this->phone(), 'whatsapp' => $this->phone(), 'email' => 'vendas@'.Str::slug($name).'.example.com',
+                'city' => 'Teresina', 'state' => 'PI', 'is_active' => true,
+            ])->id;
+        };
+
+        foreach (GroceryCatalog::PRODUCTS as [$name, $category, $brand, $price, $ncm, $profile, $popularity, $variations]) {
+            $supplier = $supplierId($brand);
+            $options = $variations
+                ? array_map(fn (array $option) => [$option[0], $option[1]], $variations[1])
+                : [[null, $price]];
+            $attribute = $variations ? VariationAttribute::where('name', $variations[0])->sole() : null;
+            $base = number_format($options[0][1], 2, '.', '');
+            $costOf = fn (float $value) => number_format(round($value * mt_rand(60, 72) / 100, 2), 2, '.', '');
+
+            $product = app(ProductService::class)->save($admin, null, [
+                'name' => $name,
+                'description' => "{$name} da marca {$brand}. Produto fictício da mercearia de demonstração.",
+                'category_id' => $categoryId($category),
+                'brand_id' => Brand::firstOrCreate(['name' => $brand], ['is_active' => true])->id,
+                'supplier_id' => $supplier,
+                'sale_price' => $base,
+                'cost_price' => $costOf($options[0][1]),
+                'is_active' => true,
+                'internal_code' => null,
+                'sku' => null,
+            ], array_map(function (array $option) use ($attribute, $costOf) {
+                $valueIds = [];
+                if ($attribute) {
+                    $value = VariationValue::where('variation_attribute_id', $attribute->id)->where('value', $option[0])->value('id')
+                        ?? app(CatalogService::class)->addValue($attribute, $option[0])->id;
+                    $valueIds = [$value];
+                }
+
+                return [
+                    'id' => null, 'value_ids' => $valueIds, 'sku' => null, 'barcode' => $this->ean(++$this->barcodeSeq),
+                    'sale_price' => number_format($option[1], 2, '.', ''), 'cost_price' => $costOf($option[1]),
+                    'min_stock' => 6, 'is_active' => true,
+                ];
+            }, $options));
+
+            $this->groceryFiscal[$product->id] = [$ncm, $profile];
+
+            foreach ($product->variants()->get() as $variant) {
+                $this->variants[$variant->id] = [
+                    'weight' => $popularity,
+                    'price' => Money::toCents($variant->sale_price),
+                    'supplier' => $supplier,
+                    'cost' => (string) $variant->cost_price,
+                ];
+            }
+        }
+
+        // Padaria, frios e hortifrúti por quilo, comprados no mesmo fornecedor.
+        $this->fractionalSupplierId = $supplierId('_granel');
+
+        foreach (GroceryCatalog::BY_WEIGHT as [$name, $category, $price, $cost, $ncm, $profile, $initial, $cuts]) {
+            $product = app(ProductService::class)->save($admin, null, [
+                'name' => $name,
+                'description' => "{$name}, vendido por quilo. Produto fictício da mercearia de demonstração.",
+                'category_id' => $categoryId($category),
+                'brand_id' => null,
+                'supplier_id' => $this->fractionalSupplierId,
+                'sale_price' => $price,
+                'cost_price' => $cost,
+                'is_active' => true,
+                'internal_code' => null,
+                'sku' => null,
+                'unit' => Quantity::KILO,
+            ], [[
+                'id' => null, 'value_ids' => [], 'sku' => null, 'barcode' => $this->ean(++$this->barcodeSeq),
+                'sale_price' => $price, 'cost_price' => $cost, 'min_stock' => intdiv($initial, 5), 'is_active' => true,
+            ]]);
+
+            $this->groceryFiscal[$product->id] = [$ncm, $profile];
+            $this->fractional[$product->variants()->value('id')] = [
+                'price' => Money::toCents($price), 'cost' => $cost, 'unit' => Quantity::KILO, 'initial' => $initial, 'cuts' => $cuts,
+            ];
+        }
+    }
+
+    /** Perfis fiscais de exemplo da mercearia; produtos sem NCM ficam como pendência da demonstração. */
+    private function groceryFiscalSetup(): void
+    {
+        $admin = $this->users['admin'];
+        $profiles = [];
+
+        foreach (GroceryCatalog::PROFILES as $key => [$name, $cfop, $csosn, $notes]) {
+            $profiles[$key] = app(TaxProfileService::class)->save(null, [
+                'name' => $name, 'cfop' => $cfop, 'icms_csosn' => $csosn, 'icms_cst' => null, 'icms_rate' => 0,
+                'pis_cst' => '49', 'cofins_cst' => '49', 'ibscbs_cst' => null, 'ibscbs_class' => null, 'is_active' => true, 'notes' => $notes,
+            ], $admin);
+        }
+
+        foreach ($this->groceryFiscal as $productId => [$ncm, $profile]) {
+            Product::whereKey($productId)->update([
+                'ncm' => $ncm,
+                // O primeiro perfil é o padrão: produto sem perfil usa ele.
+                'tax_profile_id' => $profile === 'revenda' ? null : $profiles[$profile]->id,
+            ]);
+        }
+    }
+
     private function catalog(): void
     {
+        if ($this->grocery) {
+            $this->groceryCatalog();
+
+            return;
+        }
+
         $catalog = app(CatalogService::class);
         $admin = $this->users['admin'];
 
@@ -504,6 +646,22 @@ class DemoDataSeeder extends Seeder
      */
     private function fiscal(): void
     {
+        $this->grocery ? $this->groceryFiscalSetup() : $this->fashionFiscalSetup();
+
+        $settings = app(FiscalSettingsService::class);
+        $main = Store::findOrFail($this->mainId);
+        $settings->saveCompany($main, [
+            'legal_name' => $this->grocery ? GroceryCatalog::LEGAL_NAME : 'Loja Demo Moda Infantil Ltda', 'cnpj' => '12ABC34501DE35', 'state_registration' => '199999999',
+            'municipal_registration' => null, 'tax_regime' => 1, 'zip' => '64000000', 'street' => 'Rua das Flores', 'number' => '100',
+            'complement' => null, 'district' => 'Centro', 'city_code' => '2211001', 'city_name' => 'Teresina', 'state' => 'PI',
+            'nfce_series' => 1, 'nfce_next_number' => 1,
+        ], $this->users['admin']);
+        // Na demonstração o CSC não pode ser enviado pela tela; o de exemplo é gravado direto.
+        $main->fiscalSettings()->firstOrFail()->forceFill(['csc_id' => '1', 'csc_token' => 'DEMONSTRACAO0000CSC0000000000000000'])->save();
+    }
+
+    private function fashionFiscalSetup(): void
+    {
         $admin = $this->users['admin'];
         $profiles = app(TaxProfileService::class);
         $base = ['icms_cst' => null, 'icms_rate' => 0, 'pis_cst' => '49', 'cofins_cst' => '49', 'ibscbs_cst' => null, 'ibscbs_class' => null, 'is_active' => true];
@@ -530,17 +688,6 @@ class DemoDataSeeder extends Seeder
                 ]));
             }
         }
-
-        $settings = app(FiscalSettingsService::class);
-        $main = Store::findOrFail($this->mainId);
-        $settings->saveCompany($main, [
-            'legal_name' => 'Loja Demo Moda Infantil Ltda', 'cnpj' => '12ABC34501DE35', 'state_registration' => '199999999',
-            'municipal_registration' => null, 'tax_regime' => 1, 'zip' => '64000000', 'street' => 'Rua das Flores', 'number' => '100',
-            'complement' => null, 'district' => 'Centro', 'city_code' => '2211001', 'city_name' => 'Teresina', 'state' => 'PI',
-            'nfce_series' => 1, 'nfce_next_number' => 1,
-        ], $admin);
-        // Na demonstração o CSC não pode ser enviado pela tela; o de exemplo é gravado direto.
-        $main->fiscalSettings()->firstOrFail()->forceFill(['csc_id' => '1', 'csc_token' => 'DEMONSTRACAO0000CSC0000000000000000'])->save();
     }
 
     /** Tecido e fita por metro, bala a granel por quilo: mostram a venda fracionada. */
@@ -671,7 +818,8 @@ class DemoDataSeeder extends Seeder
     {
         $items = [];
         foreach ($this->variants as $id => $info) {
-            $items[$info['supplier']][] = ['variant_id' => $id, 'quantity' => mt_rand(6, 10) + $info['weight'] * 2, 'unit_cost' => $info['cost']];
+            $quantity = $this->grocery ? mt_rand(20, 30) + $info['weight'] * 12 : mt_rand(6, 10) + $info['weight'] * 2;
+            $items[$info['supplier']][] = ['variant_id' => $id, 'quantity' => $quantity, 'unit_cost' => $info['cost']];
         }
 
         $this->registerPurchases($items, $start, 'Estoque inicial');
@@ -680,10 +828,6 @@ class DemoDataSeeder extends Seeder
             $this->registerPurchases([$this->fractionalSupplierId => array_map(fn (int $id) => [
                 'variant_id' => $id, 'quantity' => $this->fractional[$id]['initial'], 'unit_cost' => $this->fractional[$id]['cost'], 'unit' => $this->fractional[$id]['unit'],
             ], array_keys($this->fractional))], $start, 'Estoque inicial');
-
-            foreach ($this->fractional as $id => $info) {
-                $this->addStock($this->mainId, $id, $info['initial']);
-            }
         }
 
         if ($this->serialVariantId) {
@@ -780,7 +924,12 @@ class DemoDataSeeder extends Seeder
 
     private function segments(): void
     {
-        $segments = [
+        $segments = $this->grocery ? [
+            'Clientes VIP (compraram R$ 600 ou mais)' => ['min_spent' => '600'],
+            'Clientes frequentes (R$ 200 ou mais)' => ['min_spent' => '200'],
+            'Sumidos há mais de 30 dias' => ['idle_days' => '30'],
+            'Clientes de Teresina' => ['city' => 'Teresina'],
+        ] : [
             'Clientes VIP (compraram R$ 600 ou mais)' => ['min_spent' => '600'],
             'Mães de crianças até 6 anos' => ['has_children' => '1', 'child_age_max' => '6'],
             'Inativos há mais de 90 dias' => ['idle_days' => '90'],
@@ -810,13 +959,13 @@ class DemoDataSeeder extends Seeder
 
         $bill('Aluguel da loja', 'Aluguel', 5, 320000, $months, $this->mainId);
         if ($this->branchId) {
-            $bill('Aluguel e condomínio do shopping', 'Aluguel', 5, 410000, $months, $this->branchId);
+            $bill($this->grocery ? 'Aluguel da loja do bairro' : 'Aluguel e condomínio do shopping', 'Aluguel', 5, $this->grocery ? 260000 : 410000, $months, $this->branchId);
         }
         $bill('Folha de pagamento e encargos', 'Salários e encargos', 5, 435000, $months);
         $bill('Honorários do contador', 'Contador', 10, 65000, $months);
         $bill('Internet e telefone', 'Internet e telefone', 20, 14990, $months);
-        $bill('Impulsionamento no Instagram', 'Marketing', 1, 30000, $months);
-        $bill('Sacolas e papel de seda', 'Embalagens e materiais', 25, 24000, $months);
+        $bill('Impulsionamento no Instagram', 'Marketing', 1, $this->grocery ? 15000 : 30000, $months);
+        $bill($this->grocery ? 'Sacolas, bobinas de PDV e etiquetas da balança' : 'Sacolas e papel de seda', 'Embalagens e materiais', 25, $this->grocery ? 38000 : 24000, $months);
         $bill('Tarifa da conta e maquininha', 'Taxas bancárias', 8, 8990, $months);
 
         for ($m = 0; $m < $months; $m++) {
@@ -858,10 +1007,14 @@ class DemoDataSeeder extends Seeder
                 $this->receiveTransfer($transferId);
             }
 
-            if ($day->isMonday() && $day->gt($start)) {
+            // A mercearia gira mais rápido: compra também na quinta.
+            $restockDay = $day->isMonday() || ($this->grocery && $day->isThursday());
+            if ($restockDay && $day->gt($start)) {
                 $this->restock($day);
                 $this->supplyBranch($day);
-                $this->confirmReceivables($day->subDay());
+                if ($day->isMonday()) {
+                    $this->confirmReceivables($day->subDay());
+                }
             }
 
             // No dia 1 o gerente fecha as comissões do mês anterior, a pagar no dia 5.
@@ -875,11 +1028,12 @@ class DemoDataSeeder extends Seeder
             $this->payBills($day, $today);
             $this->campaigns($day, $start, $yesterday);
 
-            if (! $day->isSunday()) {
+            // A loja de moda fecha no domingo; a mercearia abre meio período.
+            if ($this->grocery || ! $day->isSunday()) {
                 $this->salesDay($day);
             }
 
-            $this->at($day->setTime(19, 30));
+            $this->at($day->setTime(20, 20));
         });
 
         DB::transaction(function () use ($day, $yesterday) {
@@ -895,21 +1049,92 @@ class DemoDataSeeder extends Seeder
         $cash = app(CashService::class);
 
         // Acessos da equipe, para o painel e a auditoria mostrarem o uso diário.
-        $team = $day->isSaturday() ? $sellers : [...$sellers, $this->users['gerente']];
+        $team = $day->isSaturday() || $day->isSunday() ? $sellers : [...$sellers, $this->users['gerente']];
         if ($day->isMonday()) {
             $team[] = $this->users['estoque'];
         }
+        [$opens, $closes] = $this->openingHours($day);
+        $clock = fn (int $minute, int $seconds = 0) => $day->setTime(intdiv($minute, 60), $minute % 60, $seconds);
+
         foreach ($team as $member) {
-            $this->at($day->setTime(8, mt_rand(40, 58)));
+            $this->at($clock($opens - mt_rand(17, 35)));
             app(AuditLogger::class)->record('auth.login', "{$member->name} entrou no sistema.", $member, userId: $member->id);
         }
 
         foreach ($sellers as $seller) {
-            $this->at($day->setTime(9, mt_rand(0, 10)));
+            $this->at($clock($opens - 15 + mt_rand(0, 10)));
             CurrentStore::use($this->home($seller));
             $cash->open($seller, 15000);
         }
         CurrentStore::use(null);
+
+        $count = max(2, (int) round($this->baseSales($day) * mt_rand(70, 130) / 100));
+
+        $minutes = [];
+        for ($i = 0; $i < $count; $i++) {
+            $minutes[] = $this->saleMinute($opens, $closes);
+        }
+        sort($minutes);
+
+        $this->at($clock($opens + 15));
+        $this->receiveInstallments($day, $sellers);
+        $this->settleConsignments($day, $sellers);
+
+        foreach ($minutes as $minute) {
+            $this->at($clock($minute, mt_rand(0, 59)));
+            $this->sell($this->pick($sellers));
+        }
+
+        // Sobram sempre algumas unidades em estoque para a demonstração.
+        if (count($this->serialUnits) > 3 && $this->chance(5)) {
+            $this->at($day->setTime(mt_rand(10, 18), mt_rand(0, 59)));
+            $this->sellSerialUnit($sellers);
+        }
+
+        if (! $this->grocery && $this->chance(14)) {
+            $this->at($day->setTime(mt_rand(10, 18), mt_rand(0, 59)));
+            $this->sellFraction($sellers);
+        }
+
+        if (! $this->grocery && in_array($day->dayOfWeekIso, [2, 4, 6], true) && $this->chance(45)) {
+            $this->at($day->setTime(mt_rand(10, 17), mt_rand(0, 59)));
+            $this->openConsignment($day, $this->pick($sellers));
+        }
+
+        foreach ($this->returns[$day->toDateString()] ?? [] as $return) {
+            $this->at($clock($closes - mt_rand(60, 150)));
+            $this->registerReturn($return['sale'], $return['refund'], $sellers);
+        }
+
+        foreach ($sellers as $seller) {
+            $this->closeCash($seller, $day, $closes);
+        }
+    }
+
+    /** @return array{int, int} minuto da primeira e da última venda do dia */
+    private function openingHours(CarbonImmutable $day): array
+    {
+        if (! $this->grocery) {
+            return [9 * 60 + 15, 18 * 60 + 45];
+        }
+
+        return $day->isSunday() ? [7 * 60, 12 * 60 + 50] : [7 * 60, 19 * 60 + 50];
+    }
+
+    /** Média de vendas do dia (das duas lojas), com a sazonalidade do segmento. */
+    private function baseSales(CarbonImmutable $day): float
+    {
+        if ($this->grocery) {
+            $base = [1 => 15, 2 => 15, 3 => 16, 4 => 16, 5 => 21, 6 => 26, 7 => 11][$day->dayOfWeekIso];
+            // Começo do mês (salário) e fim de ano movimentam mais.
+            $season = match (true) {
+                $day->month === 12 && $day->day >= 15 => 1.35,
+                $day->day <= 7 => 1.15,
+                default => 1.0,
+            };
+
+            return $base * $season;
+        }
 
         $base = [1 => 6, 2 => 7, 3 => 7, 4 => 8, 5 => 10, 6 => 14][$day->dayOfWeekIso];
         $season = match (true) {
@@ -920,71 +1145,60 @@ class DemoDataSeeder extends Seeder
             $day->month === 11 => 1.2,
             default => 1.0,
         };
-        $count = max(2, (int) round($base * $season * mt_rand(70, 130) / 100));
 
-        $minutes = [];
-        for ($i = 0; $i < $count; $i++) {
-            $minutes[] = mt_rand(9 * 60 + 15, 18 * 60 + 45);
-        }
-        sort($minutes);
+        return $base * $season;
+    }
 
-        $this->at($day->setTime(9, 30));
-        $this->receiveInstallments($day, $sellers);
-        $this->settleConsignments($day, $sellers);
-
-        foreach ($minutes as $minute) {
-            $this->at($day->setTime(intdiv($minute, 60), $minute % 60, mt_rand(0, 59)));
-            $this->sell($this->pick($sellers));
-        }
-
-        // Sobram sempre algumas unidades em estoque para a demonstração.
-        if (count($this->serialUnits) > 3 && $this->chance(5)) {
-            $this->at($day->setTime(mt_rand(10, 18), mt_rand(0, 59)));
-            $this->sellSerialUnit($sellers);
+    /** Horário de uma venda: na mercearia há pico do pão de manhã e do fim do expediente. */
+    private function saleMinute(int $opens, int $closes): int
+    {
+        if ($this->grocery && $closes > 13 * 60) {
+            $roll = mt_rand(1, 100);
+            if ($roll <= 20) {
+                return mt_rand($opens, 9 * 60);
+            }
+            if ($roll <= 55) {
+                return mt_rand(17 * 60, $closes);
+            }
         }
 
-        if ($this->chance(14)) {
-            $this->at($day->setTime(mt_rand(10, 18), mt_rand(0, 59)));
-            $this->sellFraction($sellers);
-        }
-
-        if (in_array($day->dayOfWeekIso, [2, 4, 6], true) && $this->chance(45)) {
-            $this->at($day->setTime(mt_rand(10, 17), mt_rand(0, 59)));
-            $this->openConsignment($day, $this->pick($sellers));
-        }
-
-        foreach ($this->returns[$day->toDateString()] ?? [] as $return) {
-            $this->at($day->setTime(16, mt_rand(0, 59)));
-            $this->registerReturn($return['sale'], $return['refund'], $sellers);
-        }
-
-        foreach ($sellers as $seller) {
-            $this->closeCash($seller, $day);
-        }
+        return mt_rand($opens, $closes);
     }
 
     private function sell(User $seller): void
     {
         $lines = [];
         $store = $this->home($seller);
-        $wanted = $this->chance(55) ? 1 : ($this->chance(65) ? 2 : 3);
+        $wanted = $this->grocery
+            ? $this->pick([1, 1, 2, 2, 3, 3, 4, 5, 6])
+            : ($this->chance(55) ? 1 : ($this->chance(65) ? 2 : 3));
 
         for ($i = 0; $i < $wanted * 3 && count($lines) < $wanted; $i++) {
             $id = $this->weightedVariant($store);
-            $quantity = $this->chance(85) ? 1 : 2;
+            $quantity = $this->grocery ? $this->pick([1, 1, 1, 2, 2, 3]) : ($this->chance(85) ? 1 : 2);
 
             if ($id !== null && ! isset($lines[$id]) && $this->stockAt($store, $id) >= $quantity) {
                 $lines[$id] = $quantity;
             }
         }
 
-        if ($lines === []) {
+        // Pão, frios e hortifrúti pesados na balança da loja principal.
+        $weighed = [];
+        if ($this->grocery && $store === $this->mainId && $this->chance(35)) {
+            $id = $this->pick(array_keys($this->fractional));
+            $quantity = $this->pick($this->fractional[$id]['cuts']);
+            if ($this->stockAt($store, $id) - $quantity >= intdiv($this->fractional[$id]['initial'], 4)) {
+                $weighed[$id] = $quantity;
+            }
+        }
+
+        if ($lines === [] && $weighed === []) {
             return;
         }
 
         $customerId = match (true) {
-            $this->chance(58) => $this->pick($this->customerPool),
-            $this->chance(18) => $this->newCustomer('pdv')->id,
+            $this->chance($this->grocery ? 25 : 58) => $this->pick($this->customerPool),
+            $this->chance($this->grocery ? 4 : 18) => $this->newCustomer('pdv')->id,
             default => null,
         };
 
@@ -994,18 +1208,25 @@ class DemoDataSeeder extends Seeder
             $cart[] = ['variant_id' => $id, 'quantity' => $quantity, 'discount' => 0];
             $calcLines[] = ['unit_price' => $this->variants[$id]['price'], 'quantity' => $quantity, 'discount' => 0];
         }
+        foreach ($weighed as $id => $quantity) {
+            $cart[] = ['variant_id' => $id, 'quantity' => $quantity, 'discount' => 0];
+            $calcLines[] = ['unit_price' => $this->fractional[$id]['price'], 'quantity' => $quantity, 'discount' => 0, 'unit' => $this->fractional[$id]['unit']];
+        }
 
         $gross = SaleCalculator::calculate($calcLines, 0)['total'];
         // Arredonda para baixo: o desconto nunca passa do limite de 10% do vendedor.
-        $discount = $this->chance(12) ? intdiv($gross * $this->pick([5, 10]), 100) : 0;
+        $discount = $this->chance($this->grocery ? 5 : 12) ? intdiv($gross * $this->pick([5, 10]), 100) : 0;
         $total = SaleCalculator::calculate($calcLines, $discount)['total'];
 
         $payments = $this->payments($total);
 
-        // Cliente com limite de crediário às vezes parcela no carnê.
-        if ($customerId && $total >= 8000 && $this->chance(30) && Customer::whereKey($customerId)->whereNotNull('credit_limit')->exists()) {
-            $payments = [['method_id' => $this->methods[PaymentMethod::CREDIARIO], 'amount' => $total, 'installments' => $this->pick([2, 3, 3, 4, 5])]];
+        // Cliente com limite de crediário às vezes parcela no carnê; na mercearia é a "conta" do mês, em uma vez.
+        if ($customerId && $total >= ($this->grocery ? 3000 : 8000) && $this->chance(30) && Customer::whereKey($customerId)->whereNotNull('credit_limit')->exists()) {
+            $payments = [['method_id' => $this->methods[PaymentMethod::CREDIARIO], 'amount' => $total,
+                'installments' => $this->grocery ? 1 : $this->pick([2, 3, 3, 4, 5])]];
         }
+
+        $lines += $weighed;
 
         try {
             $sale = app(SaleService::class)->finalize($seller, $cart, $payments, $customerId, $discount, null, (string) Str::uuid());
@@ -1018,7 +1239,8 @@ class DemoDataSeeder extends Seeder
         }
 
         if ($this->chance(0.7)) {
-            app(SaleService::class)->cancel($seller, $sale, $this->pick(['Cliente desistiu da compra', 'Venda lançada em duplicidade', 'Erro no tamanho escolhido']), $this->users['gerente']);
+            $reasons = $this->grocery ? GroceryCatalog::CANCEL_REASONS : ['Cliente desistiu da compra', 'Venda lançada em duplicidade', 'Erro no tamanho escolhido'];
+            app(SaleService::class)->cancel($seller, $sale, $this->pick($reasons), $this->users['gerente']);
             foreach ($lines as $id => $quantity) {
                 $this->addStock($store, $id, $quantity);
             }
@@ -1026,7 +1248,7 @@ class DemoDataSeeder extends Seeder
             return;
         }
 
-        if ($this->chance(2.5)) {
+        if ($this->chance($this->grocery ? 0.8 : 2.5)) {
             $when = CarbonImmutable::instance(now())->addDays(mt_rand(1, 6))->toDateString();
             $this->returns[$when][] = ['sale' => $sale->id, 'refund' => $this->chance(30) ? $this->methods[PaymentMethod::PIX] : null];
         }
@@ -1176,6 +1398,15 @@ class DemoDataSeeder extends Seeder
             ];
         }
 
+        if ($this->grocery) {
+            return match (true) {
+                $roll <= 35 => [['method_id' => $this->methods[PaymentMethod::PIX], 'amount' => $total]],
+                $roll <= 65 => [['method_id' => $this->methods[PaymentMethod::DEBIT], 'amount' => $total]],
+                $roll <= 75 => [['method_id' => $this->methods[PaymentMethod::CREDIT], 'amount' => $total, 'installments' => 1]],
+                default => [['method_id' => $this->methods[PaymentMethod::CASH], 'amount' => $this->chance(40) ? $total : (int) (ceil($total / 500) * 500)]],
+            };
+        }
+
         return match (true) {
             $roll <= 40 => [['method_id' => $this->methods[PaymentMethod::PIX], 'amount' => $total]],
             $roll <= 70 => [['method_id' => $this->methods[PaymentMethod::CREDIT], 'amount' => $total,
@@ -1189,7 +1420,8 @@ class DemoDataSeeder extends Seeder
     private function registerReturn(int $saleId, ?int $refundMethodId, array $sellers): void
     {
         $sale = Sale::with('items')->find($saleId);
-        $item = $sale?->items->first(fn ($i) => $i->returnableQuantity() > 0);
+        // Só itens vendidos por unidade: devolver "1" de um item por quilo seria 1 grama.
+        $item = $sale?->items->first(fn ($i) => $i->unit === Quantity::UNIT && $i->returnableQuantity() > 0);
 
         if (! $sale?->isCompleted() || ! $item) {
             return;
@@ -1199,13 +1431,14 @@ class DemoDataSeeder extends Seeder
 
         try {
             app(SaleReturnService::class)->register($seller, $sale, [['sale_item_id' => $item->id, 'quantity' => 1, 'restock' => true]],
-                $refundMethodId ? 'Produto com defeito' : 'Troca de tamanho', $refundMethodId, $this->users['gerente']);
+                $this->grocery ? GroceryCatalog::RETURN_REASONS[$refundMethodId ? 0 : 1] : ($refundMethodId ? 'Produto com defeito' : 'Troca de tamanho'),
+                $refundMethodId, $this->users['gerente']);
             $this->addStock($sale->store_id, $item->product_variant_id, 1);
         } catch (BusinessRuleException) {
         }
     }
 
-    private function closeCash(User $seller, CarbonImmutable $day): void
+    private function closeCash(User $seller, CarbonImmutable $day, int $closes): void
     {
         $cash = app(CashService::class);
         $session = $cash->currentFor($seller);
@@ -1214,7 +1447,7 @@ class DemoDataSeeder extends Seeder
             return;
         }
 
-        $this->at($day->setTime(18, 55));
+        $this->at($day->setTime(intdiv($closes + 10, 60), ($closes + 10) % 60));
         $expected = $cash->expectedCents($session);
 
         if ($expected > 60000) {
@@ -1222,7 +1455,8 @@ class DemoDataSeeder extends Seeder
             $expected = 15000;
         }
 
-        $this->at($day->setTime(19, mt_rand(0, 15)));
+        $closing = $closes + 15 + mt_rand(0, 15);
+        $this->at($day->setTime(intdiv($closing, 60), $closing % 60));
         $short = $this->chance(6) ? 200 : 0;
         $cash->close($seller, CashSession::find($session->id), $expected - $short, $short ? 'Diferença de troco' : null);
     }
@@ -1234,19 +1468,36 @@ class DemoDataSeeder extends Seeder
 
         foreach ($this->variants as $id => $info) {
             // A principal compra também o que a filial vai precisar.
-            if ($this->stockAt($this->mainId, $id) + ($this->branchId ? $this->stockAt($this->branchId, $id) : 0) <= 5 && $this->chance(85)) {
-                $items[$info['supplier']][] = ['variant_id' => $id, 'quantity' => mt_rand(5, 9) + $info['weight'], 'unit_cost' => $info['cost']];
+            [$low, $buy] = $this->grocery ? [$info['weight'] * 10 + 10, mt_rand(15, 25) + $info['weight'] * 10] : [5, mt_rand(5, 9) + $info['weight']];
+            if ($this->stockAt($this->mainId, $id) + ($this->branchId ? $this->stockAt($this->branchId, $id) : 0) <= $low && $this->chance(85)) {
+                $items[$info['supplier']][] = ['variant_id' => $id, 'quantity' => $buy, 'unit_cost' => $info['cost']];
             }
         }
 
         $this->registerPurchases($items, $day);
 
-        // De vez em quando uma peça com defeito sai do estoque.
-        if ($this->chance(20)) {
+        // Pão, frios e hortifrúti voltam ao estoque inicial.
+        if ($this->grocery) {
+            $fresh = [];
+            foreach ($this->fractional as $id => $info) {
+                $missing = $info['initial'] - $this->stockAt($this->mainId, $id);
+                if ($missing >= intdiv($info['initial'], 3)) {
+                    $fresh[] = ['variant_id' => $id, 'quantity' => $missing, 'unit_cost' => $info['cost'], 'unit' => $info['unit']];
+                }
+            }
+            if ($fresh !== []) {
+                $this->registerPurchases([$this->fractionalSupplierId => $fresh], $day);
+            }
+        }
+
+        // De vez em quando um item avariado sai do estoque.
+        if ($this->chance($this->grocery ? 45 : 20)) {
             $id = $this->weightedVariant();
-            if ($id !== null) {
-                app(StockService::class)->register(ProductVariant::find($id), MovementType::Damage, 1, 'Peça com defeito de costura', $this->users['estoque']);
-                $this->addStock($this->mainId, $id, -1);
+            $quantity = $this->grocery ? mt_rand(1, 3) : 1;
+            if ($id !== null && $this->stockAt($this->mainId, $id) >= $quantity) {
+                $reason = $this->grocery ? $this->pick(GroceryCatalog::DAMAGE_REASONS) : 'Peça com defeito de costura';
+                app(StockService::class)->register(ProductVariant::find($id), MovementType::Damage, $quantity, $reason, $this->users['estoque']);
+                $this->addStock($this->mainId, $id, -$quantity);
             }
         }
     }
@@ -1285,7 +1536,14 @@ class DemoDataSeeder extends Seeder
         $kids = $day->setDate($day->year, 10, 1);
         $childrenDay = $kids->between($start->addDays(7), $yesterday->subDays(3)) ? $kids : $start->addDays(100);
 
-        $plans = [
+        $plans = $this->grocery ? [
+            $winter->toDateString() => ['Ofertas da Semana', 'whatsapp', null, null,
+                "Olá, {primeiro_nome}! 🛒\nAs ofertas da semana da {loja} chegaram: café, arroz e feijão com preço especial até domingo.\nPasse aqui ou peça pelo WhatsApp!"],
+            $childrenDay->toDateString() => ['Kit Churrasco', 'email', 'Clientes frequentes (R$ 200 ou mais)', 'Seu churrasco do fim de semana, {primeiro_nome}',
+                "Olá, {primeiro_nome}!\n\nNeste fim de semana a {loja} tem kit churrasco: carvão, cerveja gelada, pão francês e queijo coalho com desconto.\n\nSeparamos para você retirar sem fila!"],
+            $yesterday->toDateString() => ['Hortifrúti fresquinho', 'whatsapp', 'Clientes VIP (compraram R$ 600 ou mais)', null,
+                "Oi, {primeiro_nome}! 🍌\nChegou hortifrúti fresquinho na {loja}: banana, tomate e batata com preço de feira.\nQuer que eu separe uma cesta para você?"],
+        ] : [
             $winter->toDateString() => ['Liquida de Inverno', 'whatsapp', null, null,
                 "Olá, {primeiro_nome}! ❄️\nA Liquida de Inverno da {loja} começou: peças com até 40% de desconto.\nCorre que os tamanhos estão acabando!"],
             $childrenDay->toDateString() => ['Semana das Crianças', 'email', 'Mães de crianças até 6 anos', 'Presentes para a Semana das Crianças, {primeiro_nome}!',
@@ -1315,8 +1573,10 @@ class DemoDataSeeder extends Seeder
         if ($day->equalTo($yesterday)) {
             $service->save(null, [
                 'name' => 'Black Friday', 'channel' => 'email', 'segment_name' => null, 'filters' => [],
-                'subject' => 'Black Friday {loja}: até 50% em peças selecionadas',
-                'body' => "Olá, {primeiro_nome}!\n\nNa sexta-feira a {loja} terá descontos de até 50% em peças selecionadas.\n\nAnote na agenda!",
+                'subject' => $this->grocery ? 'Black Friday {loja}: ofertas em bebidas e mercearia' : 'Black Friday {loja}: até 50% em peças selecionadas',
+                'body' => $this->grocery
+                    ? "Olá, {primeiro_nome}!\n\nNa sexta-feira a {loja} terá ofertas em bebidas, mercearia e limpeza.\n\nAnote na agenda!"
+                    : "Olá, {primeiro_nome}!\n\nNa sexta-feira a {loja} terá descontos de até 50% em peças selecionadas.\n\nAnote na agenda!",
             ], $manager);
         }
     }
@@ -1378,7 +1638,7 @@ class DemoDataSeeder extends Seeder
         $yesterday = $today->subDay();
 
         // Sempre há condicionais com o cliente, qualquer que seja o dia da restauração.
-        for ($i = 0; $i < 6 && Consignment::where('status', Consignment::OPEN)->count() < 2; $i++) {
+        for ($i = 0; ! $this->grocery && $i < 6 && Consignment::where('status', Consignment::OPEN)->count() < 2; $i++) {
             $this->at($yesterday->setTime(17, 10 + $i));
             $this->openConsignment($yesterday, $this->users['vendedora']);
         }

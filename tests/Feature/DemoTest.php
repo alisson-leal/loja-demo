@@ -17,6 +17,7 @@ use App\Models\StoreStock;
 use App\Models\TaxProfile;
 use App\Models\User;
 use App\Support\WhatsApp;
+use Database\Seeders\Demo\GroceryCatalog;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -61,6 +62,35 @@ class DemoTest extends TestCase
         foreach (StoreStock::inRandomOrder()->limit(30)->get() as $row) {
             $this->assertSame($row->on_hand, (int) StockMovement::where('store_id', $row->store_id)->where('product_variant_id', $row->product_variant_id)->sum('quantity'));
             $this->assertGreaterThanOrEqual(0, $row->on_hand);
+        }
+    }
+
+    public function test_grocery_demo_sells_every_day_with_weighed_items(): void
+    {
+        config(['loja.segment' => 'mercearia']);
+        $this->seedDemo();
+
+        $this->assertSame(['CENTRO', 'BAIRRO'], Store::orderBy('id')->pluck('code')->all());
+        $this->assertSame('Mercearia Demo Comércio de Alimentos Ltda', Store::where('is_main', true)->sole()->fiscalSettings->legal_name);
+        $this->assertSame(3, TaxProfile::count());
+        $this->assertTrue(Product::where('name', 'Refrigerante Cola')->sole()->variants()->count() === 2);
+        $this->assertSame(0, Product::where('name', 'like', 'Vestido%')->count());
+        $this->assertSame(0, Consignment::count());
+
+        // Itens pesados na balança, em milésimos de quilo.
+        $this->assertTrue(DB::table('sale_items')->where('unit', 'kg')->exists());
+        // A balança nunca esvazia: sobra ao menos 1/4 do estoque inicial para quem testar.
+        foreach (GroceryCatalog::BY_WEIGHT as [$name, , , , , , $initial]) {
+            $stock = (int) Product::where('name', $name)->sole()->variants()->value('stock_on_hand');
+            $this->assertGreaterThanOrEqual(intdiv($initial, 4), $stock, $name);
+        }
+        // A mercearia abre no domingo.
+        $this->assertTrue(Sale::get(['created_at'])->contains(fn (Sale $sale) => $sale->created_at->isSunday()));
+
+        $this->assertGreaterThan(300, Sale::count());
+        $this->assertSame(0, ProductVariant::where('stock_on_hand', '<', 0)->count());
+        foreach (StoreStock::inRandomOrder()->limit(30)->get() as $row) {
+            $this->assertSame($row->on_hand, (int) StockMovement::where('store_id', $row->store_id)->where('product_variant_id', $row->product_variant_id)->sum('quantity'));
         }
     }
 

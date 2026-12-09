@@ -4,13 +4,17 @@
 #
 # Antes: usuário de sistema criado e código clonado em /var/www/SISTEMA/app.
 # Uso (como administrador):
-#   sudo bash /var/www/lojademo/app/deploy/preparar-vps.sh lojademo lojademo.devzero1.com.br
+#   sudo bash /var/www/lojademo/app/deploy/preparar-vps.sh lojademo lojademo.devzero1.com.br [PROCESSOS_PHP]
 #
+# PROCESSOS_PHP (opcional, padrão 4): máximo de processos PHP do pool. Em VPS
+# pequena, use 3 nas demonstrações extras.
 # Pode ser repetido: o que já existe é mantido.
 set -euo pipefail
 
 APP="${1:?Informe o nome do sistema (o mesmo do usuário), ex.: lojademo}"
 DOMINIO="${2:?Informe o domínio, ex.: lojademo.devzero1.com.br}"
+FILHOS="${3:-4}"
+[[ "$FILHOS" =~ ^[1-9][0-9]?$ ]] || { echo "PROCESSOS_PHP inválido: use um número de 1 a 99."; exit 1; }
 BASE="/var/www/${APP}"
 CODIGO="${BASE}/app"
 
@@ -48,7 +52,7 @@ listen.owner = www-data
 listen.group = www-data
 listen.mode = 0660
 pm = ondemand
-pm.max_children = 4
+pm.max_children = ${FILHOS}
 pm.process_idle_timeout = 20s
 pm.max_requests = 300
 php_admin_value[memory_limit] = 128M

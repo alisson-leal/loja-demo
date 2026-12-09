@@ -17,6 +17,7 @@ final class StoreSegment
         'eletronicos' => 'Eletrônicos e informática',
         'armarinho' => 'Armarinho e aviamentos',
         'variedades' => 'Variedades e utilidades',
+        'mercearia' => 'Mercearia e empório',
     ];
 
     public static function current(): string
@@ -68,6 +69,12 @@ final class StoreSegment
                 'Modelo' => [],
                 'Voltagem' => ['110 V', '220 V', 'Bivolt'],
             ],
+            'mercearia' => [
+                'Volume' => ['200 ml', '350 ml', '500 ml', '600 ml', '1 L', '1,5 L', '2 L'],
+                'Peso' => ['500 g', '1 kg', '2 kg', '5 kg'],
+                'Sabor' => [],
+                'Embalagem' => ['Unidade', 'Fardo', 'Caixa'],
+            ],
             default => [
                 'Tamanho' => ['RN', 'P', 'M', 'G', 'GG', '1', '2', '3', '4', '6', '8', '10', '12', '14'],
                 'Cor' => ['Rosa', 'Azul', 'Branco', 'Amarelo', 'Vermelho', 'Verde'],
@@ -84,6 +91,7 @@ final class StoreSegment
         return match (self::current()) {
             'eletronicos' => 'Voltagem',
             'armarinho' => 'Largura',
+            'mercearia' => 'Volume',
             default => 'Tamanho',
         };
     }
@@ -113,6 +121,12 @@ final class StoreSegment
                 ['Garrafa Térmica 500 ml', 'Utilidades', 'Cozinha', 'Marca Exemplo', 'Fornecedor Exemplo', '', 'Branco', '49,90', '22,00', '', '', '8', '2', ''],
                 ['Caderno Universitário', 'Papelaria', '', '', '', '', 'Azul', '24,90', '11,00', '', '', '20', '5', ''],
                 ['Ventilador de Mesa', 'Eletroportáteis', '', 'Marca Exemplo', '', '220 V', 'Branco', '139,90', '75,00', '', '', '4', '1', ''],
+            ],
+            'mercearia' => [
+                ['Refrigerante Cola', 'Bebidas', 'Refrigerantes', 'Marca Exemplo', 'Fornecedor Exemplo', '350 ml', '', '4,99', '2,60', '', '', '48', '12', ''],
+                ['Refrigerante Cola', 'Bebidas', 'Refrigerantes', 'Marca Exemplo', 'Fornecedor Exemplo', '2 L', '', '10,99', '6,20', '', '', '24', '6', ''],
+                ['Arroz Branco Tipo 1 5 kg', 'Mercearia', 'Grãos', 'Marca Exemplo', '', '', '', '28,90', '19,50', '', '', '20', '5', ''],
+                ['Detergente Líquido 500 ml', 'Limpeza', '', '', '', '', '', '2,49', '1,20', '', '', '40', '10', ''],
             ],
             default => [
                 ['Camiseta Básica', 'Masculino', 'Camisetas', 'Marca Exemplo', 'Fornecedor Exemplo', 'P', 'Preto', '59,90', '25,00', '', '', '10', '2', 'Algodão'],
