@@ -8,7 +8,8 @@
 | permissões possui ("can": basta uma; vazio = todos). "routes" liga o tópico
 | às telas para a tecla F1 (aceita curinga, ex.: "sales.*"). Cada passo pode
 | ser um texto ou ['text' => ..., 'can' => [...]] para aparecer só a quem tem
-| a permissão. Use **texto** para destacar.
+| a permissão. Use **texto** para destacar. "when" esconde o tópico quando o
+| recurso não existe na loja: multiple_stores, consignment ou warranty.
 */
 
 return [
@@ -116,6 +117,7 @@ return [
             'section' => 'Vendas',
             'icon' => 'shield-check',
             'can' => ['vendas.garantia'],
+            'when' => 'warranty',
             'routes' => ['warranty.index'],
             'intro' => 'Consulta da garantia de um produto vendido e do caminho de cada unidade com número de série.',
             'steps' => [
@@ -134,6 +136,7 @@ return [
             'section' => 'Vendas',
             'icon' => 'bag-heart',
             'can' => ['condicional.criar', 'condicional.acertar'],
+            'when' => 'consignment',
             'routes' => ['consignments.*'],
             'intro' => 'O cliente leva peças para provar em casa e depois volta para acertar o que ficou.',
             'steps' => [

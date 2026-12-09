@@ -37,6 +37,18 @@ final class StoreSegment
         return in_array(self::current(), ['infantil', 'adulto', 'misto'], true);
     }
 
+    /** Condicional (cliente leva para provar): não faz sentido em mercearia. */
+    public static function consignmentEnabled(): bool
+    {
+        return self::current() !== 'mercearia';
+    }
+
+    /** Tela de garantias e números de série: mercearia não vende itens com garantia. */
+    public static function warrantyEnabled(): bool
+    {
+        return self::current() !== 'mercearia';
+    }
+
     /** Cadastro de filhos, aniversário do filho e filtros por idade/tamanho. */
     public static function childrenEnabled(): bool
     {

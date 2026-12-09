@@ -60,22 +60,22 @@ Os dados ficam em `database/seeders/Demo/GroceryCatalog.php`. `DEMO_MESES` defin
 Na VPS ela é uma segunda instalação do mesmo código, com usuário, banco e pool próprios (cerca de 100 MB de disco):
 
 ```bash
-# 1. DNS: registro A do subdomínio (ex.: mercearia.devzero1.com.br) apontando para a VPS.
+# 1. DNS: registro A do subdomínio barmercearia apontando para a VPS.
 # 2. Usuário de sistema e código (chave de implantação própria no GitHub, só leitura):
-sudo useradd --system --create-home --home-dir /var/www/demomercearia --shell /usr/sbin/nologin demomercearia
-sudo -u demomercearia mkdir -p -m 700 /var/www/demomercearia/.ssh
-sudo -u demomercearia ssh-keygen -t ed25519 -N "" -C "deploy-demomercearia" -f /var/www/demomercearia/.ssh/id_ed25519
-sudo cat /var/www/demomercearia/.ssh/id_ed25519.pub   # cadastrar como mais uma deploy key do repositório
-sudo -u demomercearia git clone git@github.com:alisson-leal/loja-demo.git /var/www/demomercearia/app
+sudo useradd --system --create-home --home-dir /var/www/barmercearia --shell /usr/sbin/nologin barmercearia
+sudo -u barmercearia mkdir -p -m 700 /var/www/barmercearia/.ssh
+sudo -u barmercearia ssh-keygen -t ed25519 -N "" -C "deploy-barmercearia" -f /var/www/barmercearia/.ssh/id_ed25519
+sudo cat /var/www/barmercearia/.ssh/id_ed25519.pub   # cadastrar como mais uma deploy key do repositório
+sudo -u barmercearia git clone git@github.com:alisson-leal/loja-demo.git /var/www/barmercearia/app
 # 3. Banco, pool PHP (3 processos no máximo), Nginx e agendador:
-sudo bash /var/www/demomercearia/app/deploy/preparar-vps.sh demomercearia mercearia.devzero1.com.br 3
+sudo bash /var/www/barmercearia/app/deploy/preparar-vps.sh barmercearia barmercearia.devzero1.com.br 3
 # 4. Criar o .env e, ANTES de gerar os dados, ajustar nele: DEMO_MODE=true, LOJA_SEGMENTO=mercearia,
 #    DEMO_MESES=3, DEMO_RESET_AT=03:40, STORE_NAME, STORE_TAGLINE e o plano com 2 lojas (como na demo de moda).
-sudo -u demomercearia bash /var/www/demomercearia/app/deploy/configurar-env.sh mercearia.devzero1.com.br admin@lojademo.test
-sudo -u demomercearia nano /var/www/demomercearia/app/.env
+sudo -u barmercearia bash /var/www/barmercearia/app/deploy/configurar-env.sh barmercearia.devzero1.com.br admin@lojademo.test
+sudo -u barmercearia nano /var/www/barmercearia/app/.env
 # 5. Gerar os dados (cerca de 3 minutos) e o certificado HTTPS:
-sudo -u demomercearia bash /var/www/demomercearia/app/deploy/atualizar.sh
-sudo certbot --nginx -d mercearia.devzero1.com.br
+sudo -u barmercearia bash /var/www/barmercearia/app/deploy/atualizar.sh
+sudo certbot --nginx -d barmercearia.devzero1.com.br
 ```
 
 O restauro às 03:40 não coincide com o da loja de moda (03:00). Depois de no ar, preencher o endereço em `demos` no `config.php` do site:

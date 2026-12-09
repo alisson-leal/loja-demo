@@ -21,7 +21,13 @@ final class Help
 
     public static function canSee(User $user, array $topic): bool
     {
-        if ($topic['when'] === 'multiple_stores' && ! CurrentStore::multiple()) {
+        $enabled = match ($topic['when']) {
+            'multiple_stores' => CurrentStore::multiple(),
+            'consignment' => StoreSegment::consignmentEnabled(),
+            'warranty' => StoreSegment::warrantyEnabled(),
+            default => true,
+        };
+        if (! $enabled) {
             return false;
         }
 

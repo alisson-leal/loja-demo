@@ -5,9 +5,9 @@
     <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
         <a href="{{ route('customers.index') }}" class="align-self-center"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar aos clientes</a>
         <div class="d-flex flex-wrap gap-2">
-            @can('condicional.criar')
+            @if (\App\Support\StoreSegment::consignmentEnabled() && auth()->user()->can('condicional.criar'))
                 <a href="{{ route('consignments.create', ['cliente' => $customer->id]) }}" class="btn btn-light"><i class="bi bi-bag-heart" aria-hidden="true"></i> Nova condicional</a>
-            @endcan
+            @endif
             @can('clientes.editar')
                 <a href="{{ route('customers.edit', $customer->id) }}" class="btn btn-outline-primary">Editar</a>
             @endcan
