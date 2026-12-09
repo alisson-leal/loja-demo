@@ -292,4 +292,46 @@ class CreditConsignmentImportTest extends TestCase
         $this->assertSame(8, (int) $product->variants()->sum('stock_on_hand'));
         $this->assertSame('Estoque inicial do cadastro', StockEntry::latest('id')->value('notes'));
     }
+
+    public function test_editing_a_registered_product_adds_stock_to_existing_variants(): void
+    {
+        $user = $this->userWith(['produtos.criar', 'produtos.editar', 'produtos.ver', 'produtos.ver_custo', 'estoque.entrada']);
+        $this->actingAs($user);
+        $sizes = VariationAttribute::where('name', 'Tamanho')->sole();
+        $p = $sizes->values()->where('value', 'P')->value('id');
+        $m = $sizes->values()->where('value', 'M')->value('id');
+
+        // Produto cadastrado sem estoque, como os que já existiam antes do campo.
+        Livewire::test(ProductForm::class)
+            ->set('name', 'Bermuda Sarja')
+            ->set('categoryId', (string) Category::first()->id)
+            ->set('salePrice', '59.90')
+            ->set('costPrice', '25.00')
+            ->set("selectedValues.{$sizes->id}", [(string) $p, (string) $m])
+            ->call('generate')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $product = Product::where('name', 'Bermuda Sarja')->sole();
+        $entries = StockEntry::count();
+
+        Livewire::test(ProductForm::class, ['product' => $product->id])
+            ->assertSee('Quantidade a adicionar em P')
+            ->set('rows.0.initial_stock', '6')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(6, (int) $product->variants()->sum('stock_on_hand'));
+        $this->assertSame($entries + 1, StockEntry::count());
+        $this->assertStringStartsWith('Estoque adicionado na edição', StockEntry::latest('id')->value('notes'));
+
+        // Somar de novo acrescenta ao saldo; campo vazio não altera nada.
+        Livewire::test(ProductForm::class, ['product' => $product->id])
+            ->set('rows.0.initial_stock', '2')
+            ->call('save');
+        Livewire::test(ProductForm::class, ['product' => $product->id])->call('save');
+
+        $this->assertSame(8, (int) $product->variants()->sum('stock_on_hand'));
+        $this->assertSame($entries + 2, StockEntry::count());
+    }
 }

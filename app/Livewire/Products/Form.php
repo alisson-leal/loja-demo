@@ -12,6 +12,7 @@ use App\Models\VariationAttribute;
 use App\Models\VariationValue;
 use App\Services\ProductService;
 use App\Services\StockEntryService;
+use App\Support\CurrentStore;
 use App\Support\Fiscal\FiscalCodes;
 use App\Support\Quantity;
 use Illuminate\Support\Collection;
@@ -152,6 +153,7 @@ class Form extends Component
                 'min_stock' => Quantity::toInput($variant->min_stock, $product->unit),
                 'is_active' => $variant->is_active,
                 'on_hand' => $variant->stock_on_hand,
+                'initial_stock' => '',
                 'can_remove' => ! $variant->hasHistory(),
             ];
         }
@@ -199,7 +201,7 @@ class Form extends Component
         }
     }
 
-    /** Quantidade usada pelo botão "Aplicar a todas" do estoque inicial. */
+    /** Quantidade usada pelo botão "Adicionar em todas". */
     public string $initialForAll = '';
 
     public function applyInitialStock(): void
@@ -207,9 +209,7 @@ class Form extends Component
         $quantity = Quantity::parse($this->initialForAll, $this->unit) > 0 ? trim($this->initialForAll) : '';
 
         foreach ($this->rows as $index => $row) {
-            if (! $row['id']) {
-                $this->rows[$index]['initial_stock'] = $quantity;
-            }
+            $this->rows[$index]['initial_stock'] = $quantity;
         }
     }
 
@@ -426,6 +426,7 @@ class Form extends Component
             $names["rows.{$i}.cost_price"] = 'custo';
             $names["rows.{$i}.sale_price"] = 'preço';
             $names["rows.{$i}.min_stock"] = 'estoque mínimo';
+            $names["rows.{$i}.initial_stock"] = 'quantidade a adicionar';
         }
 
         return $names;
@@ -495,7 +496,7 @@ class Form extends Component
         $entryId = $this->registerInitialStock($product);
 
         if ($entryId) {
-            $message = 'Produto salvo e estoque inicial registrado.';
+            $message = $this->productId ? 'Produto salvo e estoque adicionado.' : 'Produto salvo e estoque inicial registrado.';
             session()->flash('labels_entry', $entryId);
         }
 
@@ -503,28 +504,40 @@ class Form extends Component
         $this->redirectRoute('products.index');
     }
 
-    /** Variações novas com estoque inicial viram uma entrada de mercadorias. */
+    /**
+     * A quantidade digitada em "Adicionar" (variação nova ou já cadastrada) é somada
+     * ao saldo da loja atual por uma entrada de mercadorias.
+     */
     private function registerInitialStock(Product $product): ?int
     {
         $wanted = collect($this->rows)
-            ->filter(fn (array $row) => ! $row['id'] && Quantity::parse($row['initial_stock'] ?? '', $product->unit) > 0);
+            ->filter(fn (array $row) => Quantity::parse($row['initial_stock'] ?? '', $product->unit) > 0);
 
-        if ($wanted->isEmpty() || ! Gate::allows('estoque.entrada')) {
+        if ($wanted->isEmpty() || $product->tracks_serial || ! Gate::allows('estoque.entrada')) {
             return null;
         }
 
-        $variants = $product->variants()->get()->keyBy('combination_key');
-        $items = $wanted->map(fn (array $row) => isset($variants[$row['key']]) ? [
-            'variant_id' => $variants[$row['key']]->id,
-            'quantity' => Quantity::parse($row['initial_stock'], $product->unit),
-            'unit_cost' => Gate::allows('produtos.ver_custo') ? $row['cost_price'] : null,
-        ] : null)->filter()->values()->all();
+        $variants = $product->variants()->get();
+        $byId = $variants->keyBy('id');
+        $byKey = $variants->keyBy('combination_key');
+
+        $items = $wanted->map(function (array $row) use ($byId, $byKey, $product) {
+            $variant = $row['id'] ? ($byId[$row['id']] ?? null) : ($byKey[$row['key']] ?? null);
+
+            return $variant ? [
+                'variant_id' => $variant->id,
+                'quantity' => Quantity::parse($row['initial_stock'], $product->unit),
+                'unit_cost' => Gate::allows('produtos.ver_custo') ? $row['cost_price'] : null,
+            ] : null;
+        })->filter()->values()->all();
 
         if ($items === []) {
             return null;
         }
 
-        return app(StockEntryService::class)->register(Auth::user(), $product->supplier_id, null, 'Estoque inicial do cadastro', $items)->id;
+        $notes = $this->productId ? "Estoque adicionado na edição do produto {$product->name}" : 'Estoque inicial do cadastro';
+
+        return app(StockEntryService::class)->register(Auth::user(), $product->supplier_id, null, $notes, $items)->id;
     }
 
     public function render(): View
@@ -541,7 +554,7 @@ class Form extends Component
                 : collect(),
             'canSeeCost' => Auth::user()->can('produtos.ver_custo'),
             'canEnterStock' => Auth::user()->can('estoque.entrada'),
-            'hasNewRows' => collect($this->rows)->contains(fn (array $row) => ! $row['id']),
+            'storeName' => CurrentStore::multiple() ? CurrentStore::store()->name : null,
             'maxImages' => ProductService::MAX_IMAGES,
             'fractional' => Quantity::isFractional($this->unit),
             'qtyStep' => Quantity::isFractional($this->unit) ? '0.001' : '1',
