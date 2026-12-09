@@ -169,6 +169,40 @@
             <x-nav-link route="help.index" icon="question-circle" active="help.*">Ajuda <kbd class="ms-auto">F1</kbd></x-nav-link>
         </nav>
     </aside>
+    {{-- Mantém a rolagem do menu entre as páginas. Fica logo após o menu para restaurar antes de a tela aparecer. --}}
+    <script>
+        (() => {
+            const key = 'menu-scroll';
+            const sidebar = document.getElementById('sidebar');
+            // No computador rola o menu inteiro; no celular (offcanvas) só a lista.
+            const scroller = () => (sidebar.scrollHeight > sidebar.clientHeight + 1 ? sidebar : sidebar.querySelector('.app-nav'));
+            const save = () => { try { sessionStorage.setItem(key, String(scroller().scrollTop)); } catch (e) {} };
+            const restore = () => {
+                let saved = null;
+                try { saved = sessionStorage.getItem(key); } catch (e) {}
+                const box = scroller();
+                if (saved !== null) {
+                    box.scrollTop = Number(saved);
+                    return;
+                }
+                // Primeira visita: garante que o item da tela atual apareça.
+                const active = sidebar.querySelector('.app-nav .active');
+                if (active && active.offsetTop + active.offsetHeight > box.scrollTop + box.clientHeight) {
+                    box.scrollTop = active.offsetTop - box.clientHeight / 2;
+                }
+            };
+            restore();
+            // A fonte Poppins chega depois e muda a altura das linhas: ajusta de novo se a pessoa ainda não rolou.
+            let touched = false;
+            ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((type) => sidebar.addEventListener(type, () => { touched = true; }, { passive: true }));
+            if (document.fonts) {
+                document.fonts.ready.then(() => { if (!touched) restore(); });
+            }
+            sidebar.addEventListener('click', (event) => { if (event.target.closest('a')) save(); });
+            sidebar.addEventListener('show.bs.offcanvas', () => requestAnimationFrame(restore));
+            window.addEventListener('pagehide', save);
+        })();
+    </script>
 
     <div class="app-main">
         @if (config('loja.demo.enabled'))

@@ -68,6 +68,13 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_layout_keeps_sidebar_scroll_between_pages(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/')->assertOk()
+            ->assertSee("const key = 'menu-scroll'", false)
+            ->assertSeeInOrder(['</aside>', 'menu-scroll', '<main'], false);
+    }
+
     public function test_user_blocked_during_session_is_logged_out_on_next_request(): void
     {
         $user = User::factory()->create();
