@@ -13,6 +13,7 @@ use App\Models\VariationValue;
 use App\Services\ProductService;
 use App\Services\StockEntryService;
 use App\Support\CurrentStore;
+use App\Support\Features;
 use App\Support\Fiscal\FiscalCodes;
 use App\Support\Quantity;
 use Illuminate\Support\Collection;
@@ -565,6 +566,9 @@ class Form extends Component
             'taxProfiles' => TaxProfile::orderBy('name')->get()->filter(fn ($p) => $p->is_active || (string) $p->id === $this->taxProfileId),
             'defaultTaxProfile' => TaxProfile::default(),
             'origins' => FiscalCodes::ORIGINS,
+            // Módulos desligados escondem os campos; os valores gravados no produto são mantidos.
+            'warrantyEnabled' => Features::enabled('garantia'),
+            'fiscalEnabled' => Features::enabled('fiscal'),
         ])->title($this->productId ? 'Editar produto' : 'Novo produto');
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\SecurityHeaders;
@@ -22,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureUserIsActive::class,
             RequirePasswordChange::class,
         ]);
+
+        // Rotas de módulos opcionais: ->middleware('recurso:crediario').
+        $middleware->alias(['recurso' => EnsureFeatureEnabled::class]);
 
         // Descadastro com um clique (RFC 8058): o provedor de e-mail envia o POST sem token.
         $middleware->validateCsrfTokens(except: ['descadastrar/*']);

@@ -60,6 +60,7 @@ use App\Livewire\Sales\ReturnForm as SaleReturnForm;
 use App\Livewire\Sales\Show as SaleShow;
 use App\Livewire\Sales\Warranty as SaleWarranty;
 use App\Livewire\Sessions\Index as SessionIndex;
+use App\Livewire\Settings\Modules as SettingsModules;
 use App\Livewire\Stock\Balance as StockBalance;
 use App\Livewire\Stock\Entry as StockEntryForm;
 use App\Livewire\Stock\History as StockHistory;
@@ -108,17 +109,22 @@ Route::middleware('auth')->group(function () {
     Route::get('/ajuda/{topic}', [HelpController::class, 'show'])->where('topic', '[a-z0-9-]+')->name('help.show');
 
     Route::post('/loja/{store}/trabalhar', StoreSwitchController::class)->whereNumber('store')->name('stores.switch');
-    Route::livewire('/lojas', StoreIndex::class)->middleware('can:lojas.gerir')->name('stores.index');
+    // Módulos opcionais (App\Support\Features): o middleware "recurso" responde 403 se estiverem desligados.
+    Route::middleware('recurso:lojas')->group(function () {
+        Route::livewire('/lojas', StoreIndex::class)->middleware('can:lojas.gerir')->name('stores.index');
+        Route::livewire('/estoque/transferencias', Transfers::class)->name('stock.transfers');
+        Route::livewire('/estoque/transferencias/nova', TransferForm::class)->middleware('can:estoque.transferir')->name('stock.transfers.create');
+    });
 
-    Route::livewire('/fiscal', FiscalOverview::class)->middleware('can:fiscal.ver')->name('fiscal.index');
-    Route::livewire('/fiscal/lojas/{store}', FiscalStoreSettings::class)->middleware('can:fiscal.configurar')->whereNumber('store')->name('fiscal.store');
-    Route::livewire('/fiscal/perfis', TaxProfiles::class)->middleware('can:fiscal.ver')->name('fiscal.profiles');
-    Route::livewire('/fiscal/produtos', ProductClassification::class)->middleware('can:fiscal.produtos')->name('fiscal.products');
-    Route::get('/fiscal/produtos/planilha', [FiscalSheetController::class, 'download'])->middleware('can:fiscal.produtos')->name('fiscal.products.sheet');
-    Route::livewire('/fiscal/notas', FiscalDocuments::class)->middleware('can:fiscal.ver')->name('fiscal.documents');
-    Route::get('/fiscal/notas/{document}/danfe', [FiscalDocumentController::class, 'danfe'])->whereNumber('document')->name('fiscal.danfe');
-    Route::livewire('/estoque/transferencias', Transfers::class)->name('stock.transfers');
-    Route::livewire('/estoque/transferencias/nova', TransferForm::class)->middleware('can:estoque.transferir')->name('stock.transfers.create');
+    Route::middleware('recurso:fiscal')->group(function () {
+        Route::livewire('/fiscal', FiscalOverview::class)->middleware('can:fiscal.ver')->name('fiscal.index');
+        Route::livewire('/fiscal/lojas/{store}', FiscalStoreSettings::class)->middleware('can:fiscal.configurar')->whereNumber('store')->name('fiscal.store');
+        Route::livewire('/fiscal/perfis', TaxProfiles::class)->middleware('can:fiscal.ver')->name('fiscal.profiles');
+        Route::livewire('/fiscal/produtos', ProductClassification::class)->middleware('can:fiscal.produtos')->name('fiscal.products');
+        Route::get('/fiscal/produtos/planilha', [FiscalSheetController::class, 'download'])->middleware('can:fiscal.produtos')->name('fiscal.products.sheet');
+        Route::livewire('/fiscal/notas', FiscalDocuments::class)->middleware('can:fiscal.ver')->name('fiscal.documents');
+        Route::get('/fiscal/notas/{document}/danfe', [FiscalDocumentController::class, 'danfe'])->whereNumber('document')->name('fiscal.danfe');
+    });
 
     Route::livewire('/usuarios', UserIndex::class)->middleware('can:usuarios.ver')->name('users.index');
     Route::livewire('/usuarios/novo', UserForm::class)->middleware('can:usuarios.criar')->name('users.create');
@@ -131,6 +137,7 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('role')->name('roles.edit');
 
     Route::livewire('/auditoria', AuditIndex::class)->middleware('can:auditoria.ver')->name('audit.index');
+    Route::livewire('/configuracoes/modulos', SettingsModules::class)->middleware('can:sistema.modulos')->name('settings.modules');
 
     Route::livewire('/pdv', Pos::class)->middleware('can:pdv.vender')->name('pos');
 
@@ -142,15 +149,19 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/vendas/{sale}', SaleShow::class)->whereNumber('sale')->name('sales.show');
     Route::get('/vendas/{sale}/comprovante', [SaleReceiptController::class, 'show'])->whereNumber('sale')->name('sales.receipt');
     Route::livewire('/vendas/{sale}/devolucao', SaleReturnForm::class)->whereNumber('sale')->name('sales.return');
-    Route::livewire('/garantias', SaleWarranty::class)->middleware('can:vendas.garantia')->name('warranty.index');
+    Route::livewire('/garantias', SaleWarranty::class)->middleware(['recurso:garantia', 'can:vendas.garantia'])->name('warranty.index');
 
-    Route::livewire('/condicionais', ConsignmentIndex::class)->name('consignments.index');
-    Route::livewire('/condicionais/nova', ConsignmentForm::class)->middleware('can:condicional.criar')->name('consignments.create');
-    Route::livewire('/condicionais/{consignment}', ConsignmentShow::class)->whereNumber('consignment')->name('consignments.show');
-    Route::get('/condicionais/{consignment}/imprimir', [SalesPrintController::class, 'consignment'])->whereNumber('consignment')->name('consignments.print');
+    Route::middleware('recurso:condicional')->group(function () {
+        Route::livewire('/condicionais', ConsignmentIndex::class)->name('consignments.index');
+        Route::livewire('/condicionais/nova', ConsignmentForm::class)->middleware('can:condicional.criar')->name('consignments.create');
+        Route::livewire('/condicionais/{consignment}', ConsignmentShow::class)->whereNumber('consignment')->name('consignments.show');
+        Route::get('/condicionais/{consignment}/imprimir', [SalesPrintController::class, 'consignment'])->whereNumber('consignment')->name('consignments.print');
+    });
 
-    Route::livewire('/crediario', Crediario::class)->name('crediario.index');
-    Route::get('/crediario/carne/{sale}', [SalesPrintController::class, 'carne'])->whereNumber('sale')->name('crediario.carne');
+    Route::middleware('recurso:crediario')->group(function () {
+        Route::livewire('/crediario', Crediario::class)->name('crediario.index');
+        Route::get('/crediario/carne/{sale}', [SalesPrintController::class, 'carne'])->whereNumber('sale')->name('crediario.carne');
+    });
 
     Route::livewire('/clientes', CustomerIndex::class)->middleware('can:clientes.ver')->name('customers.index');
     Route::livewire('/clientes/novo', CustomerForm::class)->middleware('can:clientes.criar')->name('customers.create');
@@ -176,7 +187,7 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/relatorios/vendas', SalesReport::class)->middleware('can:relatorios.vendas')->name('reports.sales');
     Route::livewire('/relatorios/resultado', ResultReport::class)->middleware('can:relatorios.resultado')->name('reports.result');
     Route::livewire('/relatorios/produtos', ProductsReport::class)->middleware('can:relatorios.produtos')->name('reports.products');
-    Route::livewire('/relatorios/comissoes', Commissions::class)->name('reports.commissions');
+    Route::livewire('/relatorios/comissoes', Commissions::class)->middleware('recurso:comissoes')->name('reports.commissions');
 
     Route::livewire('/estoque/etiquetas', Labels::class)->middleware('can:produtos.ver')->name('stock.labels');
     Route::get('/estoque/etiquetas/imprimir', [LabelPrintController::class, 'show'])->middleware('can:produtos.ver')->name('stock.labels.print');

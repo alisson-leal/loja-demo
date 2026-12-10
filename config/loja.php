@@ -41,6 +41,84 @@ return [
     */
     'segment' => env('LOJA_SEGMENTO', 'infantil'),
 
+    /*
+    | Identidade visual da instalação: "devzero1" (padrão) ou "lelekids".
+    | Cada marca tem a sua folha de estilo (resources/scss) e os seus logos
+    | (public/images/marcas). Para uma marca nova, acrescente-a em "brands".
+    */
+    'brand' => env('LOJA_MARCA', 'devzero1'),
+
+    'brands' => [
+        'devzero1' => [
+            'css' => 'resources/scss/devzero1.scss',
+            'favicon' => 'images/marcas/devzero1/favicon.png',
+            'favicon_type' => 'image/png',
+            'logo' => 'images/marcas/devzero1/logo.png',
+            'logo_size' => [900, 211],
+            'logo_alt' => 'DevZero1 - Software & Technology',
+            'logo_compact' => 'images/marcas/devzero1/logo-compacta.png',
+            'logo_compact_size' => [600, 103],
+            'logo_compact_alt' => 'DevZero1',
+            // Nome da loja abaixo do logo do menu (o logo DevZero1 não traz o nome do cliente).
+            'show_store_name' => true,
+        ],
+        'lelekids' => [
+            'css' => 'resources/scss/lelekids.scss',
+            'favicon' => 'images/marcas/lelekids/favicon.svg',
+            'favicon_type' => 'image/svg+xml',
+            'logo' => 'images/marcas/lelekids/logo.png',
+            'logo_size' => [720, 456],
+            'logo_alt' => 'Lelé Kids - Moda infanto juvenil',
+            'logo_compact' => 'images/marcas/lelekids/logo-compacta.png',
+            'logo_compact_size' => [480, 247],
+            'logo_compact_alt' => 'Lelé Kids',
+            'show_store_name' => false,
+        ],
+    ],
+
+    /*
+    | Módulos opcionais (App\Support\Features). O Administrador liga e desliga
+    | cada um em Administração > Módulos. Os listados em LOJA_RECURSOS_DESLIGADOS
+    | (separados por vírgula, ex.: "crediario,lojas") não fazem parte do plano:
+    | ficam desligados e a tela não deixa ligá-los. O segmento "mercearia"
+    | também desliga condicional e garantia. Módulo desligado nega as suas
+    | permissões a todos, inclusive ao Administrador.
+    */
+    'features' => [
+        'crediario' => [
+            'label' => 'Crediário',
+            'description' => 'Venda parcelada para o cliente pagar na loja (carnê), com limite, multa e juros.',
+            'permissions' => ['crediario.*'],
+        ],
+        'condicional' => [
+            'label' => 'Venda condicional',
+            'description' => 'O cliente leva peças para provar e depois devolve ou paga as que ficou.',
+            'permissions' => ['condicional.*'],
+        ],
+        'comissoes' => [
+            'label' => 'Comissões',
+            'description' => 'Percentual por vendedor sobre as vendas, com fechamento do mês em contas a pagar.',
+            'permissions' => ['comissoes.*'],
+        ],
+        'lojas' => [
+            'label' => 'Várias lojas',
+            'description' => 'Filiais com estoque e caixa próprios e transferência de mercadoria entre elas.',
+            'permissions' => ['lojas.*', 'estoque.transferir'],
+        ],
+        'garantia' => [
+            'label' => 'Garantia e número de série',
+            'description' => 'Prazo de garantia no comprovante e controle do número de série de cada unidade.',
+            'permissions' => ['vendas.garantia'],
+        ],
+        'fiscal' => [
+            'label' => 'Fiscal (NFC-e)',
+            'description' => 'Dados fiscais dos produtos e emissão da nota fiscal de consumidor nas vendas.',
+            'permissions' => ['fiscal.*'],
+        ],
+    ],
+
+    'disabled_features' => env('LOJA_RECURSOS_DESLIGADOS', ''),
+
     /* Dados impressos no comprovante. */
     'store' => [
         'name' => env('STORE_NAME', 'Loja Demo'),
@@ -110,6 +188,10 @@ return [
         'auditoria' => [
             'label' => 'Auditoria',
             'operations' => ['ver' => 'Consultar histórico'],
+        ],
+        'sistema' => [
+            'label' => 'Configuração do sistema',
+            'operations' => ['modulos' => 'Ligar e desligar módulos'],
         ],
         'produtos' => [
             'label' => 'Produtos',

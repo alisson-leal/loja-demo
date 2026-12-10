@@ -93,6 +93,7 @@
                             @endif
                         </div>
                     </div>
+                    @if ($warrantyEnabled)
                     <div class="col-6 col-md-3">
                         <label for="warrantyMonths" class="form-label">Garantia (meses)</label>
                         <input id="warrantyMonths" type="number" step="1" min="0" max="120" placeholder="Sem garantia" wire:model="warrantyMonths" class="form-control @error('warrantyMonths') is-invalid @enderror" aria-describedby="warrantyHelp">
@@ -108,10 +109,12 @@
                             <div id="serialHelp" class="form-text">Cada unidade tem o seu número, informado na entrada e na venda. Para eletrônicos, celulares e ferramentas.</div>
                         </div>
                     @endunless
+                    @endif
                 </div>
             </div>
         </div>
 
+        @if ($fiscalEnabled)
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="h6">Dados fiscais</h2>
@@ -141,6 +144,7 @@
                 </div>
             </div>
         </div>
+        @endif
 
         <div class="card mb-3">
             <div class="card-body">

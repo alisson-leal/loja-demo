@@ -1,0 +1,52 @@
+// Tema DevZero1 (padrão do DevZero1 Gestão): fundo azul-marinho, cartões com profundidade e
+// degradês nas cores da logo (azul #1677FF e ciano #00C8FF).
+$primary: #1677ff;
+$success: #2f855a;
+$danger: #c0392b;
+$warning: #e9a23b;
+$info: #00c8ff;
+
+$body-bg-dark: #050b1a;
+$body-color-dark: #eef4ff;
+$body-secondary-color-dark: #9fb3d1;
+$body-tertiary-bg-dark: #0f1e3a;
+$border-color-dark: rgba(255, 255, 255, .12);
+$link-color-dark: #5cc8ff;
+$link-hover-color-dark: #9ee0ff;
+
+$font-family-sans-serif: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+$font-size-base: .95rem;
+$border-radius: .75rem;
+$table-th-font-weight: 600;
+$input-focus-border-color: #3aa0ff;
+// O azul da marca é claro o bastante para o Bootstrap escolher texto preto: força branco.
+$min-contrast-ratio: 3;
+$code-color: #5cd6ff;
+$code-color-dark: #5cd6ff;
+
+// Cores próprias do tema, usadas em _base.scss.
+$glow-a: rgb(22, 119, 255);
+$glow-a-alpha: .34;
+$glow-b: rgb(0, 200, 255);
+$glow-b-alpha: .22;
+$logo-glow: rgb(0, 160, 255);
+$brand-plate: false;
+$muted: #9fb3d1;
+$surface: linear-gradient(160deg, #0f1f3d, #081329);
+$surface-solid: #0d1a33;
+$gradient-action: linear-gradient(100deg, #1565ff, #00b4f0);
+$blue-dark: #0b4fd6;
+$soft-accent: #6fc3ff;
+$menu-link-color: #c9d7ee;
+$accent-border: #3aa0ff;
+$btn-primary-weight: 500;
+$demo-banner-bg: linear-gradient(100deg, #0b3fbf, #0090c8);
+$stat-bg: linear-gradient(160deg, #10213f, #0a152b);
+$stat-border: linear-gradient(135deg, #1677ff, #00d4ff);
+$stat-glow: #1677ff;
+$stat-blue-border: linear-gradient(135deg, #00d4ff, #0b4fd6);
+$stat-blue-glow: #00c8ff;
+$stat-icon-blue-end: #00a3d9;
+$shortcut-key-color: #e6eefc;
+
+@import 'base';

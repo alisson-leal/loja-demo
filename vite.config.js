@@ -4,7 +4,8 @@ import laravel from 'laravel-vite-plugin';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/scss/app.scss', 'resources/js/app.js'],
+            // Uma folha de estilo por marca (config loja.brands); o layout carrega a da instalação.
+            input: ['resources/scss/devzero1.scss', 'resources/scss/lelekids.scss', 'resources/js/app.js'],
             refresh: true,
         }),
     ],

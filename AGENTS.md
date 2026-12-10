@@ -45,6 +45,13 @@ Como a VPS é compartilhada, evitar processos pesados; a restauração diária r
 - Ações relevantes são auditadas com `AuditLogger`.
 - **Permissões**: catálogo em `config/loja.php` (`modules`, formato `modulo.operacao`), aplicadas com spatie/laravel-permission
   nas rotas (`can:`) e nos serviços. Permissão nova exige migração "grant" para os perfis existentes. Administrador tem acesso total via `Gate::before`.
+- **Módulos opcionais** (`config/loja.php` `features`): `App\Support\Features`. Ligado = contratado (fora de `LOJA_RECURSOS_DESLIGADOS`,
+  que só a DevZero1 altera) **e** permitido pelo segmento **e** não desligado pelo Administrador em Administração > Módulos
+  (`feature_settings`, só via `FeatureSettingsService`, que audita e recusa desligar com pendências).
+  Um módulo desligado nega as suas permissões a todos, **inclusive ao Administrador** (o `Gate::before` dele roda antes do do Administrador e do
+  spatie, que por isso é registrado no `AppServiceProvider` e não pelo pacote). Rotas do módulo usam o middleware `recurso:<modulo>`.
+  O que não passa por permissão (forma de pagamento crediário, emissão de NFC-e, campos do produto) consulta `Features::enabled()`.
+  As permissões continuam no banco: religar o módulo devolve o acesso que cada perfil tinha.
 - Ações sensíveis de Vendedor (cancelamento, devolução, desconto acima do limite) pedem autorização de gerente (`SupervisorAuthorization`).
 - Imagens de produto são servidas por `MediaController` em `/media/{path}` (sem `storage:link`).
 - LGPD: não exportar CPF; neutralizar fórmulas em CSV; dados de clientes só com permissão `clientes.*`.
@@ -65,8 +72,12 @@ Como a VPS é compartilhada, evitar processos pesados; a restauração diária r
 
 ## Interface
 
-Tema escuro com a identidade DevZero1 (`data-bs-theme="dark"`, Poppins, fundo azul-marinho, degradês azul #1677FF → ciano #00C8FF) em
-`resources/scss/app.scss`. Telas novas usam `.card`, `.btn-primary` e os componentes Blade de `resources/views/components`.
+Tema escuro (`data-bs-theme="dark"`, Poppins) com uma folha por marca, escolhida em `LOJA_MARCA` (`App\Support\Brand`, `config/loja.php` `brands`):
+`resources/scss/devzero1.scss` (padrão: azul-marinho, degradês azul #1677FF → ciano #00C8FF) e `resources/scss/lelekids.scss`
+("Noite": roxo escuro, magenta #EF0579 → roxo, logo sobre placa branca). Os temas só definem cores; a estrutura fica em `_base.scss`,
+que usa as variáveis do tema (não reutilizar nomes de variáveis do Bootstrap). Logos e favicon em `public/images/marcas/<marca>`.
+Marca nova: folha em `resources/scss`, entrada em `vite.config.js`, pasta de logos e item em `brands`.
+Telas novas usam `.card`, `.btn-primary` e os componentes Blade de `resources/views/components`.
 Testar em 390 px e 820 px de largura: nada pode estourar horizontalmente.
 
 ## Forma de trabalho

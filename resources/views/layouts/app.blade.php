@@ -4,16 +4,19 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ?? 'Painel' }} · {{ config('app.name') }}</title>
-    <link rel="icon" href="{{ asset('favicon.png') }}" type="image/png">
-    @vite(['resources/scss/app.scss', 'resources/js/app.js'])
+    <link rel="icon" href="{{ asset(\App\Support\Brand::get('favicon')) }}" type="{{ \App\Support\Brand::get('favicon_type') }}">
+    @vite([\App\Support\Brand::get('css'), 'resources/js/app.js'])
 </head>
 <body>
 <div class="app-shell">
     <aside class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebar-title">
         <div class="app-brand">
             <a href="{{ route('dashboard') }}" class="app-brand-link" id="sidebar-title">
-                <img src="{{ asset('images/logo-compacta.png') }}" alt="DevZero1" width="600" height="103">
-                <span class="app-brand-tag">{{ config('loja.store.name') }}</span>
+                @php([$logoWidth, $logoHeight] = \App\Support\Brand::get('logo_compact_size'))
+                <img src="{{ asset(\App\Support\Brand::get('logo_compact')) }}" alt="{{ \App\Support\Brand::get('logo_compact_alt') }}" width="{{ $logoWidth }}" height="{{ $logoHeight }}">
+                @if (\App\Support\Brand::get('show_store_name'))
+                    <span class="app-brand-tag">{{ config('loja.store.name') }}</span>
+                @endif
             </a>
             <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Fechar menu"></button>
         </div>
@@ -36,17 +39,14 @@
             @canany(['pdv.vender', 'vendas.ver'])
                 <x-nav-link route="sales.index" icon="receipt" active="sales.*">Vendas realizadas</x-nav-link>
             @endcanany
-            @if (\App\Support\StoreSegment::warrantyEnabled())
-                @can('vendas.garantia')
-                    <x-nav-link route="warranty.index" icon="shield-check">Garantias</x-nav-link>
-                @endcan
-            @endif
-            @if (\App\Support\StoreSegment::consignmentEnabled())
+            {{-- Módulos desligados (App\Support\Features) negam as permissões: os @can já escondem. --}}
+            @can('vendas.garantia')
+                <x-nav-link route="warranty.index" icon="shield-check">Garantias</x-nav-link>
+            @endcan
             @canany(['condicional.criar', 'condicional.acertar'])
                 @php($consignmentsOverdue = \App\Models\Consignment::where('status', 'open')->whereDate('due_date', '<', today())->count())
                 <x-nav-link route="consignments.index" icon="bag-heart" active="consignments.*">Condicionais @if ($consignmentsOverdue > 0)<span class="badge rounded-pill text-bg-danger ms-1">{{ $consignmentsOverdue }}</span>@endif</x-nav-link>
             @endcanany
-            @endif
             @canany(['crediario.receber', 'crediario.gerir'])
                 <x-nav-link route="crediario.index" icon="journal-text">Crediário</x-nav-link>
             @endcanany
@@ -131,7 +131,7 @@
             @can('estoque.inventario')
                 <x-nav-link route="stock.inventories" icon="clipboard-check" active="stock.inventor*">Inventário</x-nav-link>
             @endcan
-            @if (\App\Support\CurrentStore::multiple())
+            @if (\App\Support\Features::enabled('lojas') && \App\Support\CurrentStore::multiple())
                 @canany(['estoque.transferir', 'estoque.ver'])
                     @php($incomingTransfers = \App\Models\StockTransfer::where('status', 'in_transit')->where('to_store_id', \App\Support\CurrentStore::id())->count())
                     <x-nav-link route="stock.transfers" icon="truck" active="stock.transfers*">Transferências @if ($incomingTransfers > 0)<span class="badge rounded-pill text-bg-warning ms-1">{{ $incomingTransfers }}</span>@endif</x-nav-link>
@@ -152,9 +152,12 @@
                 <x-nav-link route="fiscal.profiles" icon="sliders">Perfis fiscais</x-nav-link>
             @endcan
 
-            @canany(['usuarios.ver', 'perfis.ver', 'auditoria.ver', 'lojas.gerir'])
+            @canany(['usuarios.ver', 'perfis.ver', 'auditoria.ver', 'lojas.gerir', 'sistema.modulos'])
                 <p class="app-nav-title">Administração</p>
             @endcanany
+            @can('sistema.modulos')
+                <x-nav-link route="settings.modules" icon="toggles">Módulos</x-nav-link>
+            @endcan
             @can('lojas.gerir')
                 <x-nav-link route="stores.index" icon="shop-window">Lojas</x-nav-link>
             @endcan

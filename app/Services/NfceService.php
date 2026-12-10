@@ -12,6 +12,7 @@ use App\Services\Fiscal\GatewayResult;
 use App\Services\Fiscal\GatewayUnavailable;
 use App\Services\Fiscal\NfceBuilder;
 use App\Services\Fiscal\NfceGateway;
+use App\Support\Features;
 use App\Support\Fiscal\AccessKey;
 use App\Support\Fiscal\Cnpj;
 use App\Support\Money;
@@ -42,10 +43,12 @@ class NfceService
         return $this->gateway;
     }
 
-    /** A loja emite NFC-e nas vendas? */
+    /** A loja emite NFC-e nas vendas? Nunca com o módulo fiscal desligado. */
     public function enabledFor(?int $storeId): bool
     {
-        return $storeId !== null && StoreFiscalSetting::where('store_id', $storeId)->where('nfce_enabled', true)->exists();
+        return Features::enabled('fiscal')
+            && $storeId !== null
+            && StoreFiscalSetting::where('store_id', $storeId)->where('nfce_enabled', true)->exists();
     }
 
     /** Liga ou desliga a emissão nas vendas da loja. Para ligar, a loja precisa estar pronta. */

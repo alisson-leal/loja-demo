@@ -118,7 +118,8 @@ return [
      * Set this to false if you want to implement custom logic for checking permissions.
      */
 
-    'register_permission_check_method' => true,
+    // Registrado pelo AppServiceProvider, depois da trava dos módulos desligados (App\Support\Features).
+    'register_permission_check_method' => false,
 
     /*
      * When set to true, Laravel\Octane\Events\OperationTerminated event listener will be registered

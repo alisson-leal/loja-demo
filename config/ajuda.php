@@ -714,6 +714,23 @@ return [
             'tips' => ['Os registros não podem ser alterados nem apagados.'],
         ],
 
+        'modulos' => [
+            'title' => 'Módulos',
+            'section' => 'Administração',
+            'icon' => 'toggles',
+            'can' => ['sistema.modulos'],
+            'routes' => ['settings.modules'],
+            'intro' => 'Liga e desliga os recursos opcionais: crediário, condicional, comissões, várias lojas, garantia e nota fiscal.',
+            'steps' => [
+                'Clique em **Desligar** num módulo que a loja não usa: ele some do menu, das telas e dos perfis de acesso para todos.',
+                'Para voltar a usar, clique em **Ligar**. Cada perfil recupera as permissões que já tinha.',
+            ],
+            'tips' => [
+                'Não é possível desligar um módulo com pendências: parcelas de crediário em aberto, condicionais sem acerto, filiais ativas ou transferências a caminho.',
+                'Módulos com cadeado não fazem parte do plano contratado ou não se aplicam ao segmento da loja.',
+            ],
+        ],
+
         'sessoes' => [
             'title' => 'Sessões',
             'section' => 'Minha conta',

@@ -140,13 +140,22 @@
       "assets/bootstrap-icons-BHUGvtHM.woff"
     ]
   },
-  "resources/scss/app.scss": {
-    "file": "assets/app-KZ2EZeRt.css",
-    "name": "app",
+  "resources/scss/devzero1.scss": {
+    "file": "assets/devzero1-C1VyseY-.css",
+    "name": "devzero1",
     "names": [
-      "app.css"
+      "devzero1.css"
     ],
-    "src": "resources/scss/app.scss",
+    "src": "resources/scss/devzero1.scss",
+    "isEntry": true
+  },
+  "resources/scss/lelekids.scss": {
+    "file": "assets/lelekids-DCdlfFLP.css",
+    "name": "lelekids",
+    "names": [
+      "lelekids.css"
+    ],
+    "src": "resources/scss/lelekids.scss",
     "isEntry": true
   }
 }

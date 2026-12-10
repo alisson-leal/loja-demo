@@ -126,7 +126,7 @@ class PaymentMethods extends Component
         $editing = $this->editingId ? PaymentMethod::find($this->editingId) : null;
 
         return view('livewire.catalog.payment-methods', [
-            'methods' => PaymentMethod::orderBy('position')->orderBy('id')->get(),
+            'methods' => PaymentMethod::available()->orderBy('position')->orderBy('id')->get(),
             'typeLabels' => PaymentMethod::TYPE_LABELS + [PaymentMethod::STORE_CREDIT => 'Vale-troca'],
             'selectableTypes' => [PaymentMethod::PIX, PaymentMethod::DEBIT, PaymentMethod::CREDIT, PaymentMethod::OTHER],
             'typeLocked' => $editing && in_array($editing->type, self::LOCKED_TYPES, true),

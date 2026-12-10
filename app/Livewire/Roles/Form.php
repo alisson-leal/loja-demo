@@ -77,7 +77,7 @@ class Form extends Component
         $actor = Auth::user();
 
         return view('livewire.roles.form', [
-            'catalog' => PermissionCatalog::modules(),
+            'catalog' => PermissionCatalog::visibleModules(),
             'grantable' => $actor->isAdministrator() ? null : $actor->getAllPermissions()->pluck('name')->all(),
             'nameLocked' => $this->roleId && PermissionCatalog::isDefaultRole($this->name),
         ])->title($this->roleId ? 'Editar perfil' : 'Novo perfil');

@@ -1,39 +1,10 @@
-// Tema da Loja Demo (identidade DevZero1): fundo azul-marinho, cartões com profundidade e
-// degradês nas cores da logo (azul #1677FF e ciano #00C8FF).
-$primary: #1677ff;
-$success: #2f855a;
-$danger: #c0392b;
-$warning: #e9a23b;
-$info: #00c8ff;
-
-$body-bg-dark: #050b1a;
-$body-color-dark: #eef4ff;
-$body-secondary-color-dark: #9fb3d1;
-$body-tertiary-bg-dark: #0f1e3a;
-$border-color-dark: rgba(255, 255, 255, .12);
-$link-color-dark: #5cc8ff;
-$link-hover-color-dark: #9ee0ff;
-
-$font-family-sans-serif: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
-$font-size-base: .95rem;
-$border-radius: .75rem;
-$table-th-font-weight: 600;
-$input-focus-border-color: #3aa0ff;
-// O azul da marca é claro o bastante para o Bootstrap escolher texto preto: força branco.
-$min-contrast-ratio: 3;
-$code-color: #5cd6ff;
-$code-color-dark: #5cd6ff;
+// Estrutura comum a todas as marcas. Cada tema (devzero1.scss, lelekids.scss)
+// define as variáveis de cor e importa este arquivo. Não compile este arquivo sozinho.
 
 @import 'bootstrap/scss/bootstrap';
 
 $sidebar-width: 268px;
 $line: rgba(255, 255, 255, .09);
-$muted: #9fb3d1;
-$surface: linear-gradient(160deg, #0f1f3d, #081329);
-$surface-solid: #0d1a33;
-$gradient-action: linear-gradient(100deg, #1565ff, #00b4f0);
-$blue-dark: #0b4fd6;
-$soft-accent: #6fc3ff;
 $green-on-dark: #5ee0a0;
 $red-on-dark: #ff8a8a;
 $deep-shadow: 0 30px 50px -28px rgba(0, 0, 0, .9);
@@ -44,8 +15,8 @@ body::before {
     z-index: -1;
     inset: 0;
     background:
-        radial-gradient(760px 520px at 12% 0%, rgba(22, 119, 255, .34), rgba(22, 119, 255, 0) 70%),
-        radial-gradient(820px 600px at 100% 100%, rgba(0, 200, 255, .22), rgba(0, 200, 255, 0) 70%);
+        radial-gradient(760px 520px at 12% 0%, rgba($glow-a, $glow-a-alpha), rgba($glow-a, 0) 70%),
+        radial-gradient(820px 600px at 100% 100%, rgba($glow-b, $glow-b-alpha), rgba($glow-b, 0) 70%);
     content: '';
     pointer-events: none;
 }
@@ -94,12 +65,29 @@ option { background: $surface-solid; color: $body-color-dark; }
     padding: 1rem;
 }
 
-// A logo DevZero1 tem fundo transparente e foi feita para fundo escuro: aparece direto sobre o tema.
-.app-brand-link,
-.auth-brand { display: block; }
+@if $brand-plate {
+    // Logo com fundo branco: fica sobre uma placa branca para integrar ao tema.
+    .app-brand-link,
+    .auth-brand {
+        display: block;
+        padding: .75rem;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 14px 30px -12px rgba($glow-a, .55);
+    }
 
-.app-brand-link { flex: 1; padding: .25rem .25rem 0; text-decoration: none; }
-.app-brand-link img { display: block; width: 100%; max-width: 200px; height: auto; margin: 0 auto; filter: drop-shadow(0 6px 18px rgba(0, 160, 255, .35)); }
+    .app-brand-link { flex: 1; padding: .5rem; }
+    .app-brand-link img { display: block; width: 100%; max-width: 150px; height: auto; margin: 0 auto; }
+    .auth-brand img { width: 240px; max-width: 100%; height: auto; }
+} @else {
+    // Logo de fundo transparente, feita para fundo escuro: aparece direto sobre o tema.
+    .app-brand-link,
+    .auth-brand { display: block; }
+
+    .app-brand-link { flex: 1; padding: .25rem .25rem 0; text-decoration: none; }
+    .app-brand-link img { display: block; width: 100%; max-width: 200px; height: auto; margin: 0 auto; filter: drop-shadow(0 6px 18px rgba($logo-glow, .35)); }
+    .auth-brand img { width: 300px; max-width: 100%; height: auto; filter: drop-shadow(0 8px 24px rgba($logo-glow, .35)); }
+}
 
 .app-brand-tag {
     display: block;
@@ -112,12 +100,11 @@ option { background: $surface-solid; color: $body-color-dark; }
 }
 
 .auth-brand { margin-bottom: 1.25rem; text-align: center; }
-.auth-brand img { width: 300px; max-width: 100%; height: auto; filter: drop-shadow(0 8px 24px rgba(0, 160, 255, .35)); }
 
 // Faixa que identifica o ambiente de demonstração.
 .demo-banner {
     padding: .45rem 1rem;
-    background: linear-gradient(100deg, #0b3fbf, #0090c8);
+    background: $demo-banner-bg;
     color: #fff;
     font-size: .85rem;
     text-align: center;
@@ -157,7 +144,7 @@ option { background: $surface-solid; color: $body-color-dark; }
     min-height: 44px;
     padding: .4rem .85rem;
     border-radius: 14px;
-    color: #c9d7ee;
+    color: $menu-link-color;
     font-weight: 500;
     text-decoration: none;
 
@@ -165,7 +152,7 @@ option { background: $surface-solid; color: $body-color-dark; }
 
     &.active {
         background: $gradient-action;
-        box-shadow: 0 10px 26px -6px rgba(22, 119, 255, .7);
+        box-shadow: 0 10px 26px -6px rgba($glow-a, .7);
         color: #fff;
         font-weight: 600;
     }
@@ -235,7 +222,7 @@ option { background: $surface-solid; color: $body-color-dark; }
 }
 
 .form-check-input { border-color: rgba(255, 255, 255, .35); background-color: rgba(255, 255, 255, .06); }
-.form-check-input:checked { border-color: #3aa0ff; background-color: $primary; }
+.form-check-input:checked { border-color: $accent-border; background-color: $primary; }
 
 .btn-primary {
     --bs-btn-color: #fff;
@@ -245,8 +232,8 @@ option { background: $surface-solid; color: $body-color-dark; }
 
     border: 0;
     background: $gradient-action;
-    font-weight: 500;
-    box-shadow: 0 10px 26px -6px rgba(22, 119, 255, .75);
+    font-weight: $btn-primary-weight;
+    box-shadow: 0 10px 26px -6px rgba($glow-a, .75);
 
     &:hover,
     &:focus-visible,
@@ -306,15 +293,15 @@ option { background: $surface-solid; color: $body-color-dark; }
 /* Painel */
 .stat-card {
     border: 1px solid transparent;
-    background: linear-gradient(160deg, #10213f, #0a152b) padding-box, linear-gradient(135deg, #1677ff, #00d4ff) border-box;
-    box-shadow: 0 24px 40px -22px #1677ff, 0 12px 24px -14px rgba(0, 0, 0, .8);
+    background: $stat-bg padding-box, $stat-border border-box;
+    box-shadow: 0 24px 40px -22px $stat-glow, 0 12px 24px -14px rgba(0, 0, 0, .8);
 
     .card-body { display: flex; align-items: center; gap: .85rem; }
 }
 
 .stat-card-blue {
-    background: linear-gradient(160deg, #10213f, #0a152b) padding-box, linear-gradient(135deg, #00d4ff, #0b4fd6) border-box;
-    box-shadow: 0 24px 40px -22px #00c8ff, 0 12px 24px -14px rgba(0, 0, 0, .8);
+    background: $stat-bg padding-box, $stat-blue-border border-box;
+    box-shadow: 0 24px 40px -22px $stat-blue-glow, 0 12px 24px -14px rgba(0, 0, 0, .8);
 }
 
 .stat-icon {
@@ -327,7 +314,7 @@ option { background: $surface-solid; color: $body-color-dark; }
     color: #fff;
     font-size: 1.25rem;
 
-    &.stat-icon-blue { background: linear-gradient(140deg, $blue-dark, #00a3d9); }
+    &.stat-icon-blue { background: linear-gradient(140deg, $blue-dark, $stat-icon-blue-end); }
 }
 
 .stat-card .card-body > div { min-width: 0; }
@@ -375,7 +362,7 @@ option { background: $surface-solid; color: $body-color-dark; }
     align-items: center;
     padding: .1rem .35rem .1rem .65rem;
     border-radius: 1rem;
-    background: rgba(22, 119, 255, .2);
+    background: rgba($glow-a, .2);
     font-size: .85rem;
 
     button { border: 0; background: transparent; color: $red-on-dark; padding: 0 .1rem; line-height: 1; }
@@ -408,7 +395,7 @@ option { background: $surface-solid; color: $body-color-dark; }
     img { width: 100%; height: 96px; object-fit: cover; border-radius: .5rem; }
 }
 
-.image-tile-primary { border-color: #3aa0ff; }
+.image-tile-primary { border-color: $accent-border; }
 
 .variant-grid input.form-control { min-width: 96px; }
 .grid-small { max-width: 90px; min-width: 70px; }
@@ -421,7 +408,7 @@ option { background: $surface-solid; color: $body-color-dark; }
 /* Ajuda (F1) */
 kbd {
     background: rgba(255, 255, 255, .12);
-    color: #e6eefc;
+    color: $shortcut-key-color;
     border: 1px solid rgba(255, 255, 255, .2);
     border-radius: .35rem;
     padding: .05rem .4rem;
@@ -492,5 +479,5 @@ kbd {
     padding: 16px;
 }
 
-.auth-card { width: 100%; max-width: 400px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .9), 0 0 60px -20px rgba(22, 119, 255, .5); }
+.auth-card { width: 100%; max-width: 400px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .9), 0 0 60px -20px rgba($glow-a, .5); }
 .auth-card .card-body { padding: 2rem; }

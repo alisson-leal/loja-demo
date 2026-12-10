@@ -4,14 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') · {{ config('app.name') }}</title>
-    <link rel="icon" href="{{ asset('favicon.png') }}" type="image/png">
-    @vite(['resources/scss/app.scss', 'resources/js/app.js'])
+    <link rel="icon" href="{{ asset(\App\Support\Brand::get('favicon')) }}" type="{{ \App\Support\Brand::get('favicon_type') }}">
+    @vite([\App\Support\Brand::get('css'), 'resources/js/app.js'])
 </head>
 <body class="auth-page">
 <main class="auth-card card">
     <div class="card-body">
         <div class="auth-brand">
-            <img src="{{ asset('images/logo.png') }}" alt="DevZero1 - Software & Technology" width="900" height="211">
+            @php([$logoWidth, $logoHeight] = \App\Support\Brand::get('logo_size'))
+            <img src="{{ asset(\App\Support\Brand::get('logo')) }}" alt="{{ \App\Support\Brand::get('logo_alt') }}" width="{{ $logoWidth }}" height="{{ $logoHeight }}">
         </div>
         <h1 class="h5 text-center mb-4">@yield('title')</h1>
 

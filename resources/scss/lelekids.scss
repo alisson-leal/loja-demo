@@ -1,0 +1,49 @@
+// Tema "Noite" da Lelé Kids: fundo roxo escuro, cartões com profundidade e
+// degradês nas cores da logo (magenta #EF0579 e azul #04A1E9).
+$primary: #d6006c;
+$success: #2f855a;
+$danger: #c0392b;
+$warning: #e9a23b;
+$info: #04a1e9;
+
+$body-bg-dark: #150c25;
+$body-color-dark: #f6eefb;
+$body-secondary-color-dark: #c7b6d6;
+$body-tertiary-bg-dark: #2a1a43;
+$border-color-dark: rgba(255, 255, 255, .12);
+$link-color-dark: #ff8cc4;
+$link-hover-color-dark: #ffb6da;
+
+$font-family-sans-serif: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+$font-size-base: .95rem;
+$border-radius: .75rem;
+$table-th-font-weight: 600;
+$input-focus-border-color: #ff5aa8;
+
+// Cores próprias do tema, usadas em _base.scss.
+$glow-a: rgb(239, 5, 121);
+$glow-a-alpha: .34;
+$glow-b: rgb(4, 161, 233);
+$glow-b-alpha: .3;
+$logo-glow: rgb(239, 5, 121);
+// A logo tem fundo branco: fica sobre uma placa branca.
+$brand-plate: true;
+$muted: #c7b6d6;
+$surface: linear-gradient(160deg, #2a1a43, #1b1030);
+$surface-solid: #241639;
+$gradient-action: linear-gradient(100deg, #d6006c, #7b2fd0);
+$blue-dark: #0a6fb0;
+$soft-accent: #ff8cc4;
+$menu-link-color: #d9cbe6;
+$accent-border: #ff3f9e;
+$btn-primary-weight: 400;
+$demo-banner-bg: linear-gradient(100deg, #d6006c, #7b2fd0);
+$stat-bg: linear-gradient(160deg, #2c1b47, #1d1233);
+$stat-border: linear-gradient(135deg, #ef0579, #8a4bf0);
+$stat-glow: #ef0579;
+$stat-blue-border: linear-gradient(135deg, #04a1e9, #8a4bf0);
+$stat-blue-glow: #04a1e9;
+$stat-icon-blue-end: #5a3fd0;
+$shortcut-key-color: #f3eefc;
+
+@import 'base';

@@ -15,6 +15,32 @@ final class PermissionCatalog
         return config('loja.modules');
     }
 
+    /**
+     * Catálogo exibido nas telas de perfis e usuários: sem as operações de módulos
+     * desligados (App\Support\Features). As permissões continuam no banco e voltam a
+     * valer se o módulo for religado.
+     *
+     * @return array<string, array{label: string, operations: array<string, string>}>
+     */
+    public static function visibleModules(): array
+    {
+        $visible = [];
+
+        foreach (self::modules() as $module => $definition) {
+            $operations = array_filter(
+                $definition['operations'],
+                fn (string $operation) => ! Features::blocks("{$module}.{$operation}"),
+                ARRAY_FILTER_USE_KEY,
+            );
+
+            if ($operations !== []) {
+                $visible[$module] = ['operations' => $operations] + $definition;
+            }
+        }
+
+        return $visible;
+    }
+
     /** @return list<string> */
     public static function names(): array
     {

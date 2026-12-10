@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Features;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -85,7 +86,14 @@ class PaymentMethod extends Model
     {
         return $query->where('is_active', true)
             ->where('type', '!=', self::STORE_CREDIT)
+            ->when(! Features::enabled('crediario'), fn (Builder $q) => $q->where('type', '!=', self::CREDIARIO))
             ->orderBy('position')
             ->orderBy('id');
+    }
+
+    /** Formas exibidas no cadastro: sem o crediário quando o módulo está desligado. */
+    public function scopeAvailable(Builder $query): Builder
+    {
+        return $query->when(! Features::enabled('crediario'), fn (Builder $q) => $q->where('type', '!=', self::CREDIARIO));
     }
 }

@@ -119,7 +119,7 @@ class Form extends Component
         return view('livewire.users.form', [
             'availableRoles' => Role::orderBy('name')->pluck('name')
                 ->reject(fn (string $name) => ! $isAdmin && $name === PermissionCatalog::ADMIN_ROLE),
-            'catalog' => PermissionCatalog::modules(),
+            'catalog' => PermissionCatalog::visibleModules(),
             'grantable' => $isAdmin ? null : $actor->getAllPermissions()->pluck('name')->all(),
             'isSelf' => $this->userId === $actor->id,
         ])->title($this->userId ? 'Editar usuário' : 'Novo usuário');
