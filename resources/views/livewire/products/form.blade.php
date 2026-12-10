@@ -278,7 +278,9 @@
                                     @endif
                                     <td><input class="form-check-input" type="checkbox" aria-label="{{ $row['label'] }} ativa" wire:model="rows.{{ $i }}.is_active"></td>
                                     <td>
-                                        @if ($row['can_remove'])
+                                        @if ($row['id'] && $variantCount > 1 && in_array($row['id'], $deletableIds, true))
+                                            <button type="button" class="btn btn-sm btn-light text-danger" wire:click="deleteVariant({{ $row['id'] }})" wire:confirm="Excluir a variação {{ $row['label'] }} ({{ $row['sku'] }}) e todo o histórico de estoque dela? Esta ação não pode ser desfeita e alterações não salvas nesta tela serão perdidas." aria-label="Excluir {{ $row['label'] }}" title="Excluir variação"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                        @elseif ($row['can_remove'])
                                             <button type="button" class="btn btn-sm btn-light text-danger" wire:click="removeRow({{ $i }})" aria-label="Remover {{ $row['label'] }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
                                         @endif
                                     </td>
@@ -301,9 +303,16 @@
             </div>
         </div>
 
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
             <button type="submit" class="btn btn-primary" wire:loading.attr="disabled">Salvar</button>
             <a href="{{ route('products.index') }}" class="btn btn-light">Cancelar</a>
+            @if ($canDeleteProduct)
+                <button type="button" class="btn btn-outline-danger ms-auto" wire:click="deleteProduct" wire:confirm="Excluir o produto {{ $name }} com todas as variações, imagens e o histórico de estoque? Esta ação não pode ser desfeita.">
+                    <i class="bi bi-trash" aria-hidden="true"></i> Excluir produto
+                </button>
+            @elseif ($productId && auth()->user()->isAdministrator())
+                <span class="small text-body-secondary ms-auto">Produto com venda ou outro vínculo não pode ser excluído: desative-o.</span>
+            @endif
         </div>
     </form>
 </div>

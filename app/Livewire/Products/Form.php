@@ -6,10 +6,12 @@ use App\Exceptions\BusinessRuleException;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Supplier;
 use App\Models\TaxProfile;
 use App\Models\VariationAttribute;
 use App\Models\VariationValue;
+use App\Services\ProductDeletionService;
 use App\Services\ProductService;
 use App\Services\StockEntryService;
 use App\Support\CurrentStore;
@@ -334,6 +336,44 @@ class Form extends Component
         $this->rows = array_values($this->rows);
     }
 
+    /** Administrador: exclui a variação já gravada, com o histórico de estoque dela. */
+    public function deleteVariant(int $variantId, ProductDeletionService $deletion): void
+    {
+        Gate::authorize('produtos.editar');
+
+        $variant = ProductVariant::where('product_id', $this->productId)->findOrFail($variantId);
+
+        try {
+            $deletion->deleteVariant(Auth::user(), $variant);
+        } catch (BusinessRuleException $exception) {
+            session()->now('error', $exception->getMessage());
+
+            return;
+        }
+
+        session()->flash('success', "Variação {$variant->sku} excluída.");
+        $this->redirectRoute('products.edit', ['product' => $this->productId]);
+    }
+
+    /** Administrador: exclui o produto inteiro, se nenhuma variação tiver venda ou outro vínculo. */
+    public function deleteProduct(ProductDeletionService $deletion): void
+    {
+        Gate::authorize('produtos.editar');
+
+        $product = Product::findOrFail($this->productId);
+
+        try {
+            $deletion->deleteProduct(Auth::user(), $product);
+        } catch (BusinessRuleException $exception) {
+            session()->now('error', $exception->getMessage());
+
+            return;
+        }
+
+        session()->flash('success', "Produto {$product->name} excluído.");
+        $this->redirectRoute('products.index');
+    }
+
     public function updatedUploads(): void
     {
         try {
@@ -549,6 +589,16 @@ class Form extends Component
     {
         $selectable = fn ($item, string $current) => $item->is_active || (string) $item->id === $current;
 
+        // Exclusão definitiva (só Administrador): variações sem venda nem outro vínculo.
+        $deletableIds = [];
+        $canDeleteProduct = false;
+
+        if ($this->productId && Auth::user()->isAdministrator()) {
+            $variantIds = ProductVariant::where('product_id', $this->productId)->pluck('id')->all();
+            $deletableIds = app(ProductDeletionService::class)->deletableIds($variantIds);
+            $canDeleteProduct = count($deletableIds) === count($variantIds);
+        }
+
         return view('livewire.products.form', [
             'categories' => Category::ordered()->filter(fn ($c) => $selectable($c, $this->categoryId)),
             'brands' => Brand::orderBy('name')->get()->filter(fn ($b) => $selectable($b, $this->brandId)),
@@ -559,6 +609,9 @@ class Form extends Component
                 : collect(),
             'canSeeCost' => Auth::user()->can('produtos.ver_custo'),
             'canEnterStock' => Auth::user()->can('estoque.entrada'),
+            'deletableIds' => $deletableIds,
+            'canDeleteProduct' => $canDeleteProduct,
+            'variantCount' => $this->productId ? ProductVariant::where('product_id', $this->productId)->count() : 0,
             'storeName' => CurrentStore::multiple() ? CurrentStore::store()->name : null,
             'maxImages' => ProductService::MAX_IMAGES,
             'fractional' => Quantity::isFractional($this->unit),

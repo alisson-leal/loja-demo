@@ -36,6 +36,8 @@ class ActivityLog extends Model
         'supplier.saved' => 'Fornecedor salvo',
         'product.created' => 'Produto cadastrado',
         'product.updated' => 'Produto alterado',
+        'product.variant_deleted' => 'Variação de produto excluída',
+        'product.deleted' => 'Produto excluído',
         'stock.entry' => 'Entrada de mercadorias',
         'inventory.opened' => 'Inventário aberto',
         'inventory.finished' => 'Inventário concluído',

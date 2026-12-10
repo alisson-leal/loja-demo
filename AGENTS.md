@@ -42,6 +42,8 @@ Como a VPS é compartilhada, evitar processos pesados; a restauração diária r
   Tabelas e formatos em `Support\Fiscal\FiscalCodes`. Produto tem `ncm`, `cest`, `origin` e `tax_profile_id` (nulo = perfil padrão),
   validados por `ProductFiscalService::normalize`. `FiscalReadiness` diz o que falta para emitir.
 - Registros históricos (`ActivityLog`, `StockMovement`, `VariantCostHistory`, `CashMovement`, `SerialNumberEvent`) usam a trait `Immutable`: corrigir com novo lançamento, nunca editar.
+  Única exceção: o `ProductDeletionService` (só Administrador) apaga produto ou variação de teste que nunca teve venda, condicional,
+  transferência, inventário nem número de série, junto com as movimentações, o custo e as entradas que ficarem vazias; a exclusão fica na auditoria.
 - Ações relevantes são auditadas com `AuditLogger`.
 - **Permissões**: catálogo em `config/loja.php` (`modules`, formato `modulo.operacao`), aplicadas com spatie/laravel-permission
   nas rotas (`can:`) e nos serviços. Permissão nova exige migração "grant" para os perfis existentes. Administrador tem acesso total via `Gate::before`.
