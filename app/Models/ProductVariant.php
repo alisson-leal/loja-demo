@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Unidade real de estoque e de venda. Todo produto tem ao menos uma; o produto
@@ -125,6 +126,34 @@ class ProductVariant extends Model
     public function hasHistory(): bool
     {
         return $this->movements()->exists() || $this->reservations()->exists();
+    }
+
+    /** Tabelas que guardam a variação e impedem apagá-la mesmo sem movimentação. */
+    private const RECORD_TABLES = ['inventory_items', 'sale_items', 'consignment_items', 'stock_transfer_items', 'serial_numbers'];
+
+    /** Há histórico de custo ou outro registro que impede apagar a variação. */
+    public function hasRecords(): bool
+    {
+        if ($this->costHistory()->exists()) {
+            return true;
+        }
+
+        foreach (self::RECORD_TABLES as $table) {
+            if (DB::table($table)->where('product_variant_id', $this->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Item "Único" que deu lugar às combinações e ficou desativado (não pôde ser apagado):
+     * some do formulário enquanto não tiver saldo nem movimentação.
+     */
+    public function isRetired(): bool
+    {
+        return $this->combination_key === '' && ! $this->is_active && $this->stock_on_hand === 0 && ! $this->hasHistory();
     }
 
     /** Variações ativas de produtos ativos. */

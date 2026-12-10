@@ -137,6 +137,10 @@ class Form extends Component
         $this->taxProfileId = (string) $product->tax_profile_id;
 
         foreach ($product->variants as $variant) {
+            if ($product->variants->count() > 1 && $variant->isRetired()) {
+                continue;
+            }
+
             foreach ($variant->values as $value) {
                 $this->selectedValues[$value->variation_attribute_id][] = (string) $value->id;
             }

@@ -211,6 +211,13 @@ class ProductService
                 throw new BusinessRuleException("A variação {$variant->sku} tem movimentações e não pode ser removida. Desative-a.");
             }
 
+            // Histórico de custo e demais registros são imutáveis: a variação fica desativada.
+            if ($variant->hasRecords()) {
+                $variant->update(['is_active' => false]);
+
+                continue;
+            }
+
             $variant->delete();
         }
     }

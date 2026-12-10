@@ -293,6 +293,44 @@ class CreditConsignmentImportTest extends TestCase
         $this->assertSame('Estoque inicial do cadastro', StockEntry::latest('id')->value('notes'));
     }
 
+    public function test_single_variant_with_cost_history_gives_way_to_sizes(): void
+    {
+        $user = $this->userWith(['produtos.criar', 'produtos.editar', 'produtos.ver', 'produtos.ver_custo', 'estoque.entrada']);
+        $this->actingAs($user);
+        $sizes = VariationAttribute::where('name', 'Tamanho')->sole();
+        $p = $sizes->values()->where('value', 'P')->value('id');
+        $m = $sizes->values()->where('value', 'M')->value('id');
+
+        // Sem tamanhos e com custo: a variação "Único" ganha histórico de custo.
+        Livewire::test(ProductForm::class)
+            ->set('name', 'Conjunto Linho')
+            ->set('categoryId', (string) Category::first()->id)
+            ->set('salePrice', '55.00')
+            ->set('costPrice', '22.00')
+            ->call('applyBasePrices')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $product = Product::where('name', 'Conjunto Linho')->sole();
+        $single = $product->variants()->sole();
+
+        Livewire::test(ProductForm::class, ['product' => $product->id])
+            ->set("selectedValues.{$sizes->id}", [(string) $p, (string) $m])
+            ->call('generate')
+            ->assertCount('rows', 2)
+            ->set('rows.0.initial_stock', '2')
+            ->set('rows.1.initial_stock', '3')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('products.index'));
+
+        $this->assertFalse($single->fresh()->is_active);
+        $this->assertDatabaseHas('variant_cost_history', ['product_variant_id' => $single->id]);
+        $this->assertSame(5, (int) $product->variants()->where('is_active', true)->sum('stock_on_hand'));
+
+        Livewire::test(ProductForm::class, ['product' => $product->id])->assertCount('rows', 2);
+    }
+
     public function test_editing_a_registered_product_adds_stock_to_existing_variants(): void
     {
         $user = $this->userWith(['produtos.criar', 'produtos.editar', 'produtos.ver', 'produtos.ver_custo', 'estoque.entrada']);
